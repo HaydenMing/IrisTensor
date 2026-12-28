@@ -1,0 +1,56 @@
+#version 450
+// 32 lanes x four vec4s = one row. Keep all shifted values in registers
+// across the mean and centered-variance reductions. No subgroup extension.
+layout(local_size_x = 32) in;
+layout(std430, binding = 0) readonly buffer InputData { vec4 x[]; };
+layout(std430, binding = 1) readonly buffer Packed { vec4 affine[]; };
+layout(std430, binding = 2) writeonly buffer OutputData { vec4 y[]; };
+layout(std430, binding = 3) writeonly buffer Cache { vec4 saved[]; };
+layout(push_constant) uniform Params { uint rows; uint width; } p;
+shared vec4 scratch[32];
+
+float reduceMean(vec4 partial, uint lane) {
+    scratch[lane] = partial;
+    barrier();
+    if (lane < 8u)
+        scratch[lane] = (scratch[lane] + scratch[lane + 16u])
+                      + (scratch[lane + 8u] + scratch[lane + 24u]);
+    barrier();
+    if (lane < 2u)
+        scratch[lane] = (scratch[lane] + scratch[lane + 4u])
+                      + (scratch[lane + 2u] + scratch[lane + 6u]);
+    barrier();
+    vec4 sum = scratch[0] + scratch[1];
+    barrier();
+    return ((sum.x + sum.z) + (sum.y + sum.w)) * (1.0 / 512.0);
+}
+
+void storeBlock(uint i, uint col, vec4 z) {
+    saved[i] = z;
+    y[i] = affine[col] * z + affine[128u + col];
+}
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    for (uint row = gl_WorkGroupID.x; row < p.rows; row += gl_NumWorkGroups.x) {
+        uint base = row * 128u;
+        uint i = base + lane;
+        float anchor = x[base].x;
+        vec4 a = x[i] - anchor;
+        vec4 b = x[i + 32u] - anchor;
+        vec4 c = x[i + 64u] - anchor;
+        vec4 d = x[i + 96u] - anchor;
+        float meanShift = reduceMean(a + b + c + d, lane);
+        a -= meanShift;
+        b -= meanShift;
+        c -= meanShift;
+        d -= meanShift;
+        float variance = reduceMean(a*a + b*b + c*c + d*d, lane);
+        float invStd = inversesqrt(variance + 1e-5);
+        if (lane == 0u) saved[p.rows * 128u + row] = vec4(invStd);
+        storeBlock(i,       lane,       a * invStd);
+        storeBlock(i + 32u, lane + 32u, b * invStd);
+        storeBlock(i + 64u, lane + 64u, c * invStd);
+        storeBlock(i + 96u, lane + 96u, d * invStd);
+    }
+}

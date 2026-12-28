@@ -1,0 +1,68 @@
+#version 450
+// Lower triangle of Q K^T or dO V^T. 8x8 invocations own a 32x32
+// tile and reuse contiguous strips of the operands via 8 KiB of shared
+// memory. No subgroup size, vendor extension or FP16 requirement.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(std430, binding = 0) readonly buffer Left { vec4 a[]; };
+layout(std430, binding = 1) readonly buffer Right { vec4 b[]; };
+layout(std430, binding = 2) writeonly buffer Scores { vec4 scores[]; };
+layout(push_constant) uniform Params {
+    uint tokens; uint heads; uint aStride; uint bStride; uint bOffset; float scale;
+} p;
+shared vec4 stripA[256];
+shared vec4 stripB[256];
+
+vec4 dots(vec4 x, vec4 v0, vec4 v1, vec4 v2, vec4 v3) {
+    return vec4(dot(x, v0), dot(x, v1), dot(x, v2), dot(x, v3));
+}
+
+void main() {
+    uint plane = gl_WorkGroupID.z;
+    uint n = p.tokens >> 5u;
+    uint x = gl_WorkGroupID.x, y = gl_WorkGroupID.y;
+    // The dispatch rectangle concatenates two triangular rows on each
+    // scanline. Width n+1 (even n): lengths y+1 and n-y. Width n (odd
+    // n): lengths y and n-y. The first short row can thus be empty.
+    uint split = y + (gl_NumWorkGroups.x - n);
+    uint tileY = (x < split) ? split - 1u : n - 1u - y;
+    uint tileX = (x < split) ? x : x - split;
+    uint lx = gl_LocalInvocationID.x, ly = gl_LocalInvocationID.y;
+    uint row4 = 8u * tileY + ly, col4 = 8u * tileX + lx;
+    uint sampleStart = (plane / p.heads) * p.tokens;
+    uint headStart = (plane % p.heads) * 16u;
+    uint ai = (sampleStart + 4u*row4) * p.aStride + headStart + lx;
+    // Load B by local row (ly), then consume by local column (lx).
+    uint bi = (sampleStart + 32u*tileX + 4u*ly) * p.bStride + headStart + lx + p.bOffset;
+    vec4 s0 = vec4(0.0), s1 = vec4(0.0), s2 = vec4(0.0), s3 = vec4(0.0);
+    // XOR rotates neighboring rows across the shared-memory banks.
+    uint slot = 32u*ly + (lx ^ ly);
+    for (uint chunk = 0u; chunk < 16u; chunk += 8u) {
+        for (uint r = 0u; r < 4u; ++r) {
+            stripA[slot + 8u*r] = a[ai + chunk + r*p.aStride];
+            stripB[slot + 8u*r] = b[bi + chunk + r*p.bStride];
+        }
+        barrier();
+        // The diagonal still has partially masked microtiles. All lanes
+        // participate in the loads and barriers, only valid lanes do math.
+        if (col4 <= row4) {
+            for (uint k = 0u; k < 8u; ++k) {
+                uint u = 32u*ly + (k ^ ly);
+                uint v = 32u*lx + (k ^ lx);
+                vec4 v0 = stripB[v], v1 = stripB[v + 8u];
+                vec4 v2 = stripB[v + 16u], v3 = stripB[v + 24u];
+                s0 += dots(stripA[u],       v0, v1, v2, v3);
+                s1 += dots(stripA[u + 8u],  v0, v1, v2, v3);
+                s2 += dots(stripA[u + 16u], v0, v1, v2, v3);
+                s3 += dots(stripA[u + 24u], v0, v1, v2, v3);
+            }
+        }
+        if (chunk == 0u) barrier();
+    }
+    if (col4 > row4) return;
+    uint pitch = p.tokens >> 2u;
+    uint at = (plane * p.tokens + 4u*row4) * pitch + col4;
+    scores[at] = s0;
+    scores[at + pitch] = s1;
+    scores[at + 2u*pitch] = s2;
+    scores[at + 3u*pitch] = s3;
+}

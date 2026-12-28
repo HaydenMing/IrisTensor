@@ -1,0 +1,59 @@
+#version 450
+// C[M,N] = op(A)[M,K] @ op(B)[K,N]. All arrays use row-major storage.
+// Dispatch (ceil(N/8), ceil(M/8), 1). Each group owns one 8x8 tile at a time.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(std430, binding = 0) readonly buffer Left  { float a[]; };
+layout(std430, binding = 1) readonly buffer Right { float b[]; };
+layout(std430, binding = 2) writeonly buffer Out  { float c[]; };
+layout(std430, binding = 3) readonly buffer Bias { float bias[]; };
+layout(push_constant) uniform Params {
+    uint x; uint y; uint z; uint w; uint flag; float value;
+} p;
+
+shared float tileA[8][8];
+shared float tileB[8][8];
+
+// Fused row bias and optional activation, using the same formulas as unary.
+float finish(float v, uint col) {
+    if (p.w == 0u) return v;
+    v += bias[col];
+    if (p.w == 2u) return v < 0.0 ? 0.0 : v;
+    if (p.w == 3u) return tanh(clamp(v, -20.0, 20.0));
+    if (p.w == 4u) {
+        float t = exp(-abs(v));
+        return (v >= 0.0 ? 1.0 : t) / (1.0 + t);
+    }
+    return v;
+}
+
+void main() {
+    uint M = p.x, N = p.y, K = p.z;
+    bool transA = (p.flag & 1u) != 0u;
+    bool transB = (p.flag & 2u) != 0u;
+    uint lx = gl_LocalInvocationID.x, ly = gl_LocalInvocationID.y;
+
+    // Group-stride loops also cover matrices larger than the dispatch limit.
+    // Keep every lane active through the barriers, including partial tiles.
+    for (uint by = gl_WorkGroupID.y * 8u; by < M; by += gl_NumWorkGroups.y * 8u) {
+        for (uint bx = gl_WorkGroupID.x * 8u; bx < N; bx += gl_NumWorkGroups.x * 8u) {
+            uint row = by + ly, col = bx + lx;
+            float acc = 0.0;
+            for (uint k = 0u; k < K; k += 8u) {
+                uint ka = k + lx, kb = k + ly;
+                float va = 0.0, vb = 0.0;
+                if (row < M && ka < K)
+                    va = a[transA ? ka * M + row : row * K + ka];
+                if (kb < K && col < N)
+                    vb = b[transB ? col * K + kb : kb * N + col];
+                tileA[ly][lx] = va;
+                tileB[ly][lx] = vb;
+                barrier();
+                for (uint t = 0u; t < 8u; ++t)
+                    acc += tileA[ly][t] * tileB[t][lx];
+                barrier();
+            }
+            if (row < M && col < N)
+                c[row * N + col] = finish(acc, col);
+        }
+    }
+}

@@ -1,0 +1,9 @@
+#version 450
+// Executed exactly once at the beginning of each replay, after reset to 0.
+layout(local_size_x=1) in;
+layout(std430,binding=0) buffer Clock {uint step;uint start;} clockData;
+layout(push_constant) uniform P {uint batchStride;} p;
+void main() {
+    clockData.start=clockData.step*p.batchStride;
+    clockData.step+=1u;
+}

@@ -1,0 +1,84 @@
+#version 450
+// One workgroup per logit row. A lane retains up to four exponentials in
+// registers, covering V <= 512 without a second exp pass. A tail handles
+// larger vocabularies without increasing the required shared memory.
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer Logits { float scores[]; };
+layout(std430, binding = 1) readonly buffer Tokens { float ids[]; };
+layout(std430, binding = 2) writeonly buffer Losses { float losses[]; };
+layout(std430, binding = 3) writeonly buffer Derivatives { float grad[]; };
+layout(push_constant) uniform Params {
+    uint rows; uint steps; uint start; uint vocab; uint skip; float invCount;
+} p;
+#ifdef REPLAY
+layout(std430,binding=4) readonly buffer Clock { uint iteration; uint offset; } replay;
+#define TOKEN_START replay.offset
+#else
+#define TOKEN_START p.start
+#endif
+shared float tmp[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    float invCount = 1.0 / float((p.rows / p.steps) * (p.steps - p.skip));
+    for (uint row = gl_WorkGroupID.x; row < p.rows; row += gl_NumWorkGroups.x) {
+        uint base = row * p.vocab;
+        if (row % p.steps < p.skip) {
+            if (lane == 0u) losses[row] = 0.0;
+            for (uint j = lane; j < p.vocab; j += 128u)
+                grad[base + j] = 0.0;
+            continue;
+        }
+
+        float label = ids[TOKEN_START + row + row / p.steps + 1u];
+        uint target = p.vocab;
+        if (label >= 0.0 && label < float(p.vocab) && floor(label) == label)
+            target = uint(label);
+
+        vec4 z = vec4(uintBitsToFloat(0xff800000u));
+        for (uint i = 0u; i < 4u; ++i) {
+            uint j = lane + 128u * i;
+            if (j < p.vocab) z[i] = scores[base + j];
+        }
+        float peak = max(max(z.x, z.y), max(z.z, z.w));
+        for (uint j = lane + 512u; j < p.vocab; j += 128u)
+            peak = max(peak, scores[base + j]);
+        tmp[lane] = peak;
+        barrier();
+        for (uint stepSize = 64u; stepSize > 0u; stepSize >>= 1u) {
+            if (lane < stepSize) tmp[lane] = max(tmp[lane], tmp[lane + stepSize]);
+            barrier();
+        }
+        float maximum = tmp[0];
+        barrier();
+
+        vec4 e = exp(z - vec4(maximum));
+        float part = (e.x + e.y) + (e.z + e.w);
+        for (uint j = lane + 512u; j < p.vocab; j += 128u)
+            part += exp(scores[base + j] - maximum);
+        tmp[lane] = part;
+        barrier();
+        for (uint stepSize = 64u; stepSize > 0u; stepSize >>= 1u) {
+            if (lane < stepSize) tmp[lane] += tmp[lane + stepSize];
+            barrier();
+        }
+        float denom = tmp[0];
+        if (lane == 0u) {
+            float ce = uintBitsToFloat(0x7fc00000u);
+            if (target < p.vocab)
+                ce = (maximum - scores[base + target]) + log(denom);
+            losses[row] = ce * invCount;
+        }
+        float scale = 1.0 / denom;
+        for (uint i = 0u; i < 4u; ++i) {
+            uint j = lane + 128u * i;
+            if (j < p.vocab)
+                grad[base + j] = (e[i] * scale - float(j == target)) * invCount;
+        }
+        for (uint j = lane + 512u; j < p.vocab; j += 128u) {
+            float prob = exp(scores[base + j] - maximum) * scale;
+            grad[base + j] = (prob - float(j == target)) * invCount;
+        }
+        barrier();
+    }
+}

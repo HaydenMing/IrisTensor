@@ -1,0 +1,57 @@
+#version 450
+// Mean softmax cross-entropy. x = batch, y = number of classes.
+// Each group computes one row at a time. Labels are validated on the host.
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer Logits { float logits[]; };
+layout(std430, binding = 1) readonly buffer Labels { float labels[]; };
+layout(std430, binding = 2) writeonly buffer Losses { float losses[]; };
+layout(std430, binding = 3) writeonly buffer Grad { float grad[]; };
+layout(push_constant) uniform Params {
+    uint x; uint y; uint z; uint w; uint flag; float value;
+} p;
+
+shared float scratch[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    float invBatch = 1.0 / float(p.x);
+    for (uint row = gl_WorkGroupID.x; row < p.x; row += gl_NumWorkGroups.x) {
+        uint base = row * p.y;
+        uint target = uint(labels[row]);
+        float peak = -3.402823466e+38;
+        for (uint j = lane; j < p.y; j += 128u)
+            peak = max(peak, logits[base + j]);
+        scratch[lane] = peak;
+        barrier();
+        for (uint stepSize = 64u; stepSize > 0u; stepSize >>= 1u) {
+            if (lane < stepSize)
+                scratch[lane] = max(scratch[lane], scratch[lane + stepSize]);
+            barrier();
+        }
+        float rowMax = scratch[0];
+        barrier();   // All lanes must finish reading before reusing scratch.
+
+        float partial = 0.0;
+        for (uint j = lane; j < p.y; j += 128u)
+            partial += exp(logits[base + j] - rowMax);
+        scratch[lane] = partial;
+        barrier();
+        for (uint stepSize = 64u; stepSize > 0u; stepSize >>= 1u) {
+            if (lane < stepSize) scratch[lane] += scratch[lane + stepSize];
+            barrier();
+        }
+        float denom = scratch[0];
+        if (lane == 0u) {
+            // Subtract first to retain log(denom) when logits have a large offset.
+            if (target < p.y)
+                losses[row] = ((rowMax - logits[base + target]) + log(denom)) * invBatch;
+            else
+                losses[row] = uintBitsToFloat(0x7fc00000u);
+        }
+        for (uint j = lane; j < p.y; j += 128u) {
+            float prob = exp(logits[base + j] - rowMax) / denom;
+            grad[base + j] = (prob - (j == target ? 1.0 : 0.0)) * invBatch;
+        }
+        barrier();
+    }
+}

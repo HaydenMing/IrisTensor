@@ -1,0 +1,8 @@
+#version 450
+layout(local_size_x=1) in;
+layout(std430,binding=0) readonly buffer Hits {float hits;};
+layout(std430,binding=1) writeonly buffer Result {float accuracy;};
+layout(push_constant) uniform Params {uint total;} p;
+void main(){
+    accuracy=hits/float(p.total);
+}

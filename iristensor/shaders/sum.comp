@@ -1,0 +1,34 @@
+#version 450
+// Input [x,y]. flag = 0 (sum over rows), 1 (over columns), 2 (all), 3 (chunks).
+// Dispatch one workgroup per output, capped at the device limit.
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer InData { float a[]; };
+layout(std430, binding = 2) writeonly buffer Out { float c[]; };
+layout(push_constant) uniform Params {
+    uint x; uint y; uint z; uint w; uint flag; float value;
+} p;
+
+shared float scratch[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    uint outputs = p.flag == 0u ? p.y : (p.flag == 1u ? p.x : 1u);
+    if (p.flag == 3u) outputs = (p.x + p.y - 1u) / p.y;
+    uint terms = p.flag == 0u ? p.x : (p.flag == 1u ? p.y : p.x * p.y);
+    uint stride = p.flag == 0u ? p.y : 1u;
+    for (uint g = gl_WorkGroupID.x; g < outputs; g += gl_NumWorkGroups.x) {
+        uint base = p.flag == 0u ? g : g * p.y;
+        if (p.flag == 3u) terms = min(p.y, p.x - base);
+        float acc = 0.0;
+        for (uint k = lane; k < terms; k += 128u)
+            acc += a[base + k * stride];
+        scratch[lane] = acc;
+        barrier();
+        for (uint stepSize = 64u; stepSize > 0u; stepSize >>= 1u) {
+            if (lane < stepSize) scratch[lane] += scratch[lane + stepSize];
+            barrier();
+        }
+        if (lane == 0u) c[g] = scratch[0];
+        barrier();
+    }
+}

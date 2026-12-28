@@ -1,0 +1,115 @@
+#version 450
+// Shared 32x32 FP32 GEMM. Each 16-wide K slab uses 4 KiB of local memory.
+// Compile TRANS = transpose_A + 2*transpose_B. M,N must divide into full
+// tiles, K must divide into full slabs. Dispatch exactly (N/32,M/32,1).
+#ifndef TRANS
+#define TRANS 0
+#endif
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(std430, binding = 0) readonly buffer Left  { vec4 a[]; };
+layout(std430, binding = 1) readonly buffer Right { vec4 b[]; };
+layout(std430, binding = 2) writeonly buffer Out  { vec4 c[]; };
+layout(std430, binding = 3) readonly buffer Bias  { vec4 bias[]; };
+layout(push_constant) uniform Params {
+    uint x; uint y; uint z; uint w; uint flag; float value;
+} p;
+
+shared vec4 sa[128];
+shared vec4 sb[128];
+
+vec4 activation(vec4 v) {
+    if (p.w == 2u) return mix(v, vec4(0.0), lessThan(v, vec4(0.0)));
+    if (p.w == 3u) return tanh(clamp(v, -20.0, 20.0));
+    if (p.w == 4u) {
+        vec4 z = exp(-abs(v));
+        return mix(z, vec4(1.0), greaterThanEqual(v, vec4(0.0))) / (1.0 + z);
+    }
+    return v;
+}
+
+void main() {
+    uint m4 = p.x >> 2u, n4 = p.y >> 2u, k4 = p.z >> 2u;
+    uint bx = gl_WorkGroupID.x * 8u, by = gl_WorkGroupID.y * 8u;
+    uint x = gl_LocalInvocationID.x, y = gl_LocalInvocationID.y;
+    uint lane = gl_LocalInvocationIndex;
+    // A or B stored as 32 rows of 4 vec4s: interleave rows within each
+    // 4-row microtile and XOR the low three bits so adjacent lanes can
+    // write distinct columns. The next 16 rows map to the same index ^ 4.
+    uint sw = (lane & 3u)*32u + ((lane >> 2u) & 3u)*8u
+            + ((lane >> 4u) ^ (lane & 7u));
+    vec4 c0 = vec4(0.0), c1 = vec4(0.0), c2 = vec4(0.0), c3 = vec4(0.0);
+
+    for (uint base = 0u; base < k4; base += 4u) {
+        // Two aligned vec4 loads from each input per invocation. Reads use
+        // physical row-major order for each orientation, including A'B'.
+#if (TRANS & 1)
+        uint ai = (base*4u + y)*m4 + by + x;
+        sa[lane] = a[ai];
+        sa[lane + 64u] = a[ai + 8u*m4];
+#else
+        uint ai = (by*4u + (lane >> 2u))*k4 + base + (lane & 3u);
+        sa[sw] = a[ai];
+        sa[sw ^ 4u] = a[ai + 16u*k4];
+#endif
+#if (TRANS & 2)
+        uint bi = (bx*4u + (lane >> 2u))*k4 + base + (lane & 3u);
+        sb[sw] = b[bi];
+        sb[sw ^ 4u] = b[bi + 16u*k4];
+#else
+        uint bi = (base*4u + y)*n4 + bx + x;
+        sb[lane] = b[bi];
+        sb[lane + 64u] = b[bi + 8u*n4];
+#endif
+        barrier();
+        // Four rank-one updates per iteration. Each invocation accumulates
+        // four rows of four consecutive columns in FP32 registers.
+        for (uint t = 0u; t < 4u; ++t) {
+#if (TRANS & 1)
+            uint ia = 32u*t + y;
+            mat4 left = mat4(sa[ia], sa[ia + 8u], sa[ia + 16u], sa[ia + 24u]);
+#else
+            uint ia = 32u*t + (y ^ t);
+            mat4 left = transpose(mat4(sa[ia], sa[(ia ^ 4u) + 8u],
+                                      sa[ia + 16u], sa[(ia ^ 4u) + 24u]));
+#endif
+#if (TRANS & 2)
+            uint ib = 32u*t + (x ^ t);
+            mat4 right = transpose(mat4(sb[ib], sb[(ib ^ 4u) + 8u],
+                                       sb[ib + 16u], sb[(ib ^ 4u) + 24u]));
+#else
+            uint ib = 32u*t + x;
+            mat4 right = mat4(sb[ib], sb[ib + 8u], sb[ib + 16u], sb[ib + 24u]);
+#endif
+            c0 = fma(right[0], vec4(left[0].x), c0);
+            c1 = fma(right[0], vec4(left[0].y), c1);
+            c2 = fma(right[0], vec4(left[0].z), c2);
+            c3 = fma(right[0], vec4(left[0].w), c3);
+            c0 = fma(right[1], vec4(left[1].x), c0);
+            c1 = fma(right[1], vec4(left[1].y), c1);
+            c2 = fma(right[1], vec4(left[1].z), c2);
+            c3 = fma(right[1], vec4(left[1].w), c3);
+            c0 = fma(right[2], vec4(left[2].x), c0);
+            c1 = fma(right[2], vec4(left[2].y), c1);
+            c2 = fma(right[2], vec4(left[2].z), c2);
+            c3 = fma(right[2], vec4(left[2].w), c3);
+            c0 = fma(right[3], vec4(left[3].x), c0);
+            c1 = fma(right[3], vec4(left[3].y), c1);
+            c2 = fma(right[3], vec4(left[3].z), c2);
+            c3 = fma(right[3], vec4(left[3].w), c3);
+        }
+        barrier();
+    }
+    uint col = bx + x;
+    if (p.w != 0u) {
+        vec4 off = bias[col];
+        c0 = activation(c0 + off);
+        c1 = activation(c1 + off);
+        c2 = activation(c2 + off);
+        c3 = activation(c3 + off);
+    }
+    uint out0 = (by + y) * 4u * n4 + col;
+    c[out0] = c0;
+    c[out0 + n4] = c1;
+    c[out0 + 2u*n4] = c2;
+    c[out0 + 3u*n4] = c3;
+}

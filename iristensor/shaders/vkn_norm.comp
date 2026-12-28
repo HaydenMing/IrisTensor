@@ -1,0 +1,57 @@
+#version 450
+// One workgroup per row. Center before squaring to avoid subtracting two
+// nearly equal raw moments. Cache up to 512 values in workgroup memory.
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer InputData { float x[]; };
+layout(std430, binding = 1) readonly buffer Packed { float affine[]; };
+layout(std430, binding = 2) writeonly buffer OutputData { float y[]; };
+layout(std430, binding = 3) writeonly buffer Cache { float saved[]; };
+layout(push_constant) uniform Params { uint rows; uint width; } p;
+shared float tile[512];
+shared float sums[128];
+
+float reduceSum(float value, uint lane) {
+    sums[lane] = value;
+    barrier();
+    for (uint stride = 64u; stride > 0u; stride >>= 1u) {
+        if (lane < stride) sums[lane] += sums[lane + stride];
+        barrier();
+    }
+    float total = sums[0];
+    barrier();
+    return total;
+}
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    float invWidth = 1.0 / float(p.width);
+    for (uint row = gl_WorkGroupID.x; row < p.rows; row += gl_NumWorkGroups.x) {
+        uint base = row * p.width;
+        // Accumulate the mean relative to a row value. In particular, this
+        // preserves small deviations when activations have a large DC offset.
+        float anchor = x[base];
+        float sum = 0.0;
+        for (uint j = lane; j < p.width; j += 128u) {
+            float shifted = x[base + j] - anchor;
+            if (j < 512u) tile[j] = shifted;
+            sum += shifted;
+        }
+        float meanShift = reduceSum(sum, lane) * invWidth;
+        float ss = 0.0;
+        for (uint j = lane; j < p.width; j += 128u) {
+            float shifted = j < 512u ? tile[j] : x[base + j] - anchor;
+            float centered = shifted - meanShift;
+            if (j < 512u) tile[j] = centered;
+            ss += centered * centered;
+        }
+        float variance = reduceSum(ss, lane) * invWidth;
+        float invStd = inversesqrt(variance + 1e-5);
+        if (lane == 0u) saved[p.rows * p.width + row] = invStd;
+        for (uint j = lane; j < p.width; j += 128u) {
+            float centered = j < 512u ? tile[j] : (x[base + j] - anchor) - meanShift;
+            float z = centered * invStd;
+            saved[base + j] = z;
+            y[base + j] = affine[j] * z + affine[p.width + j];
+        }
+    }
+}

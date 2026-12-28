@@ -1,0 +1,41 @@
+#version 450
+// For h = dout * gamma and normalized row z:
+// dx = invStd * (h - mean(h) - z * mean(h * z)).
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer Incoming { float dout[]; };
+layout(std430, binding = 1) readonly buffer Packed { float affine[]; };
+layout(std430, binding = 2) readonly buffer Cache { float saved[]; };
+layout(std430, binding = 3) buffer Outgoing { float dx[]; };
+layout(push_constant) uniform Params { uint rows; uint width; uint accumulate; } p;
+shared vec2 tile[512];
+shared vec2 sums[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    for (uint row = gl_WorkGroupID.x; row < p.rows; row += gl_NumWorkGroups.x) {
+        uint base = row * p.width;
+        vec2 acc = vec2(0.0);
+        for (uint j = lane; j < p.width; j += 128u) {
+            float h = dout[base + j] * affine[j];
+            float z = saved[base + j];
+            if (j < 512u) tile[j] = vec2(h, z);
+            acc += vec2(h, h * z);
+        }
+        sums[lane] = acc;
+        barrier();
+        for (uint stride = 64u; stride > 0u; stride >>= 1u) {
+            if (lane < stride) sums[lane] += sums[lane + stride];
+            barrier();
+        }
+        vec2 means = sums[0] / float(p.width);
+        float invStd = saved[p.rows * p.width + row];
+        for (uint j = lane; j < p.width; j += 128u) {
+            vec2 hz = j < 512u ? tile[j] : vec2(dout[base + j] * affine[j], saved[base + j]);
+            float value = invStd * ((hz.x - means.x) - hz.y * means.y);
+            if (p.accumulate != 0u) value += dx[base + j];
+            dx[base + j] = value;
+        }
+        // No lane may reuse sums[0] before the previous row's readers finish.
+        barrier();
+    }
+}

@@ -1,0 +1,26 @@
+#version 450
+// Momentum and variance share one binding. A large tensor may use several
+// contiguous state buffers, each with its own dispatch and parameter offset.
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer Parameter { float x[]; };
+layout(std430, binding = 1) readonly buffer Gradient { float g[]; };
+layout(std430, binding = 2) writeonly buffer Updated { float outValue[]; };
+layout(std430, binding = 3) buffer Moments { vec2 mv[]; };
+layout(push_constant) uniform Params {
+    uint offsetAndFirst; float mixM; float mixV; float decay; float stepSize; float eps;
+} p;
+
+void main() {
+    bool first = (p.offsetAndFirst & 0x80000000u) != 0u;
+    uint offset = p.offsetAndFirst & 0x7fffffffu;
+    for (uint j = gl_GlobalInvocationID.x; j < uint(mv.length()); j += gl_NumWorkGroups.x * 128u) {
+        uint i = offset + j;
+        float value = x[i];
+        float d = g[i];
+        if (p.decay != 0.0) d += p.decay * value;
+        vec2 next = vec2(p.mixM * d, p.mixV * (d * d));
+        if (!first) next += (vec2(1.0) - vec2(p.mixM, p.mixV)) * mv[j];
+        mv[j] = next;
+        outValue[i] = value - p.stepSize * (next.x / (sqrt(next.y) + p.eps));
+    }
+}

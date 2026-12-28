@@ -1,0 +1,54 @@
+#version 450
+// In place: dP -> d(Q K^T) = scale * P * (dP - rowsum(P * dP)).
+// Any fixed prior is already encoded in P and requires no derivative.
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) readonly buffer Probabilities { vec4 prob[]; };
+layout(std430, binding = 1) buffer Derivatives { vec4 grad[]; };
+layout(push_constant) uniform Params {
+    uint tokens; uint heads; uint unused0; uint unused1; uint unused2; float scale;
+} p;
+
+shared float scratch[64];
+
+float sum4(uint i, uint s) {
+    return (scratch[i] + scratch[i + 2u*s]) +
+           (scratch[i + s] + scratch[i + 3u*s]);
+}
+
+void main() {
+    uint row = gl_WorkGroupID.y;
+    uint pitch = p.tokens >> 2u;
+    uint base = (gl_WorkGroupID.z * p.tokens + row) * pitch;
+    uint last = row >> 2u;
+    uint lane = gl_LocalInvocationID.x;
+    vec4 weights[4], incoming[4];
+    float total = 0.0;
+    for (uint k = 0u; k < 4u; ++k) {
+        uint j = lane + 64u*k;
+        if (j <= last) {
+            vec4 w = prob[base + j];
+            vec4 g = grad[base + j];
+            if (j == last) {
+                bvec4 valid = lessThanEqual(uvec4(0u, 1u, 2u, 3u), uvec4(row & 3u));
+                g = mix(vec4(0.0), g, valid);
+            }
+            weights[k] = w;
+            incoming[k] = g;
+            total += dot(w, g);
+        }
+    }
+    scratch[lane] = total;
+    barrier();
+    if (lane < 16u) scratch[lane] = sum4(lane, 16u);
+    barrier();
+    if (lane < 4u) scratch[lane] = sum4(lane, 4u);
+    barrier();
+    float meanGrad = sum4(0u, 1u);
+    // dS is private scratch. vka_rows and vka_cols never read fully masked
+    // vectors; keep the final partial vector masked but skip the upper stores.
+    for (uint k = 0u; k < 4u; ++k) {
+        uint j = lane + 64u*k;
+        if (j <= last)
+            grad[base + j] = (incoming[k] - vec4(meanGrad)) * weights[k] * p.scale;
+    }
+}

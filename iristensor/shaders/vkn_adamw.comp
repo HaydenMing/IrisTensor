@@ -1,0 +1,52 @@
+#version 450
+// Each invocation owns its parameter and both moments. The learning rate,
+// step index and decoupled weight decay are scalar push constants.
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) buffer Parameter { float param[]; };
+layout(std430, binding = 1) readonly buffer Gradient { float grad[]; };
+layout(std430, binding = 2) buffer FirstMoment { float m[]; };
+layout(std430, binding = 3) buffer SecondMoment { float v[]; };
+layout(push_constant) uniform Params {
+    uint count; uint iteration; float decay; uint pad0; uint pad1; float lr;
+} p;
+#ifdef REPLAY
+layout(std430,binding=4) readonly buffer Clock { uint iteration; uint offset; } replay;
+#define ITERATION replay.iteration
+#else
+#define ITERATION p.iteration
+#endif
+shared vec2 inverseCorrection;
+
+// Compute 1 - beta^step directly, so early steps do not lose precision to
+// cancellation near 1. For c(n) = 1 - beta^n, c(n+k) = c(n) + (1-c(n))*c(k).
+vec2 correction(uint n) {
+    vec2 result = vec2(0.0);
+    vec2 power = vec2(0.1, 0.001);
+    while (n != 0u) {
+        if ((n & 1u) != 0u) result += (vec2(1.0) - result) * power;
+        power += (vec2(1.0) - power) * power;
+        n >>= 1u;
+    }
+    return result;
+}
+
+void main() {
+    if (gl_LocalInvocationID.x == 0u)
+        inverseCorrection = vec2(1.0) / correction(ITERATION);
+    barrier();
+    for (uint i = gl_GlobalInvocationID.x; i < p.count; i += 128u * gl_NumWorkGroups.x) {
+        float g = grad[i];
+        float mi = 0.1 * g;
+        float vi = 0.001 * (g * g);
+        if (ITERATION != 1u) {
+            mi += 0.9 * m[i];
+            vi += 0.999 * v[i];
+        }
+        m[i] = mi;
+        v[i] = vi;
+        float mHat = mi * inverseCorrection.x;
+        float vHat = vi * inverseCorrection.y;
+        float decayed = param[i] * (1.0 - p.lr * p.decay);
+        param[i] = decayed - p.lr * (mHat / (sqrt(vHat) + 1e-8));
+    }
+}

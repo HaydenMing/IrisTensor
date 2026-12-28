@@ -1,0 +1,48 @@
+#version 450
+// Two sets of four columns per workgroup. The 64 row lanes form a fixed
+// reduction tree, writing each affine gradient exactly once without atomics.
+layout(local_size_x = 2, local_size_y = 64) in;
+layout(std430, binding = 0) readonly buffer Incoming { vec4 dout[]; };
+layout(std430, binding = 1) readonly buffer Cache { vec4 saved[]; };
+layout(std430, binding = 2) writeonly buffer WeightGrad { vec4 dweight[]; };
+layout(std430, binding = 3) writeonly buffer BiasGrad { vec4 dbias[]; };
+layout(push_constant) uniform Params { uint rows; uint width; } p;
+shared vec4 sumW[128];
+shared vec4 sumB[128];
+
+void main() {
+    uint x = gl_LocalInvocationID.x;
+    uint y = gl_LocalInvocationID.y;
+    uint lane = gl_LocalInvocationIndex;
+    uint columns = p.width / 4u;
+    for (uint base = 2u * gl_WorkGroupID.x; base < columns; base += 2u * gl_NumWorkGroups.x) {
+        uint col = base + x;
+        vec4 w = vec4(0.0), b = vec4(0.0);
+        if (col < columns) {
+            for (uint row = y; row < p.rows; row += 64u) {
+                uint i = row * columns + col;
+                vec4 d = dout[i];
+                w += d * saved[i];
+                b += d;
+            }
+        }
+        sumW[lane] = w;
+        sumB[lane] = b;
+        barrier();
+        for (uint stride = 32u; stride >= 2u; stride >>= 2u) {
+            if (lane < stride) {
+                uint j = lane + stride;
+                uint k = lane + 2u * stride;
+                uint l = lane + 3u * stride;
+                sumW[lane] = (sumW[lane] + sumW[k]) + (sumW[j] + sumW[l]);
+                sumB[lane] = (sumB[lane] + sumB[k]) + (sumB[j] + sumB[l]);
+            }
+            barrier();
+        }
+        if (y == 0u && col < columns) {
+            dweight[col] = sumW[x];
+            dbias[col] = sumB[x];
+        }
+        barrier();
+    }
+}

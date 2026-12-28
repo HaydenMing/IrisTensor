@@ -1,0 +1,25 @@
+#version 450
+// Check every scalar of a candidate vs a second Vulkan computation.
+// One flag per block. Read back only a scalar reduction of these flags.
+layout(local_size_x=128) in;
+layout(std430,binding=0) readonly buffer Reference { float ref[]; };
+layout(std430,binding=1) readonly buffer Actual { float actual[]; };
+layout(std430,binding=2) writeonly buffer Error { float bad[]; };
+layout(push_constant) uniform P { uint size; } p;
+shared uint errors[128];
+void main() {
+    uint lane=gl_LocalInvocationIndex;
+    uint different=0u;
+    for(uint i=gl_GlobalInvocationID.x;i<p.size;i+=128u*gl_NumWorkGroups.x) {
+        float x=ref[i],y=actual[i];
+        different |= uint(isnan(x)||isnan(y)||isinf(x)||isinf(y)||
+                          abs(x-y) > 0.0002+0.0004*abs(x));
+    }
+    errors[lane]=different;
+    barrier();
+    for(uint s=64u;s>0u;s>>=1u) {
+        if(lane<s) errors[lane]|=errors[lane+s];
+        barrier();
+    }
+    if(lane==0u) bad[gl_WorkGroupID.x]=float(errors[0]);
+}

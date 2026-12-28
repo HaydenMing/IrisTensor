@@ -1,0 +1,77 @@
+#version 450
+// P V for forward or dS K for dQ. P and dS are causal [B,H,T,T].
+// Each group covers a 16x64 block. Every invocation accumulates 4x4
+// outputs, unrolling the reduction by four token rows per iteration.
+layout(local_size_x = 16, local_size_y = 4) in;
+layout(std430, binding = 0) readonly buffer Lower { vec4 a[]; };
+layout(std430, binding = 1) readonly buffer Packed { vec4 b[]; };
+layout(std430, binding = 2) writeonly buffer OutputRows { vec4 c[]; };
+layout(push_constant) uniform Params {
+    uint tokens; uint heads; uint bStride; uint cStride; uint bOffset; float scale;
+} p;
+
+void main() {
+    uint plane = gl_WorkGroupID.z;
+    uint sampleStart = (plane / p.heads) * p.tokens;
+    uint col = (plane % p.heads) * 16u + gl_GlobalInvocationID.x;
+    uint row = 4u * gl_GlobalInvocationID.y;
+    uint pitch = p.tokens >> 2u;
+    uint ai = (plane * p.tokens + row) * pitch;
+    uint bi = sampleStart * p.bStride + p.bOffset + col;
+    vec4 c0 = vec4(0.0), c1 = vec4(0.0), c2 = vec4(0.0), c3 = vec4(0.0);
+    // Each band of 16 adjacent invocations covers every feature of four
+    // queries. Reduce only the dense prefix, then the lower diagonal.
+    uint end = gl_GlobalInvocationID.y;
+    for (uint k = 0u; k < end; ++k) {
+        vec4 l0 = a[ai + k];
+        vec4 l1 = a[ai + pitch + k];
+        vec4 l2 = a[ai + 2u*pitch + k];
+        vec4 l3 = a[ai + 3u*pitch + k];
+        uint at = bi + 4u*k*p.bStride;
+        vec4 r0 = b[at];
+        vec4 r1 = b[at + p.bStride];
+        vec4 r2 = b[at + 2u*p.bStride];
+        vec4 r3 = b[at + 3u*p.bStride];
+        c0 = fma(r0, vec4(l0.x), c0);
+        c1 = fma(r0, vec4(l1.x), c1);
+        c2 = fma(r0, vec4(l2.x), c2);
+        c3 = fma(r0, vec4(l3.x), c3);
+        c0 = fma(r1, vec4(l0.y), c0);
+        c1 = fma(r1, vec4(l1.y), c1);
+        c2 = fma(r1, vec4(l2.y), c2);
+        c3 = fma(r1, vec4(l3.y), c3);
+        c0 = fma(r2, vec4(l0.z), c0);
+        c1 = fma(r2, vec4(l1.z), c1);
+        c2 = fma(r2, vec4(l2.z), c2);
+        c3 = fma(r2, vec4(l3.z), c3);
+        c0 = fma(r3, vec4(l0.w), c0);
+        c1 = fma(r3, vec4(l1.w), c1);
+        c2 = fma(r3, vec4(l2.w), c2);
+        c3 = fma(r3, vec4(l3.w), c3);
+    }
+    // Keep only the ten valid entries of the final 4x4 microtile.
+    vec4 l0 = a[ai + end];
+    vec4 l1 = a[ai + pitch + end];
+    vec4 l2 = a[ai + 2u*pitch + end];
+    vec4 l3 = a[ai + 3u*pitch + end];
+    uint at = bi + row*p.bStride;
+    vec4 r0 = b[at];
+    vec4 r1 = b[at + p.bStride];
+    vec4 r2 = b[at + 2u*p.bStride];
+    vec4 r3 = b[at + 3u*p.bStride];
+    c0 = fma(r0, vec4(l0.x), c0);
+    c1 = fma(r0, vec4(l1.x), c1);
+    c2 = fma(r0, vec4(l2.x), c2);
+    c3 = fma(r0, vec4(l3.x), c3);
+    c1 = fma(r1, vec4(l1.y), c1);
+    c2 = fma(r1, vec4(l2.y), c2);
+    c3 = fma(r1, vec4(l3.y), c3);
+    c2 = fma(r2, vec4(l2.z), c2);
+    c3 = fma(r2, vec4(l3.z), c3);
+    c3 = fma(r3, vec4(l3.w), c3);
+    uint ci = (sampleStart + row) * p.cStride + col;
+    c[ci] = c0;
+    c[ci + p.cStride] = c1;
+    c[ci + 2u*p.cStride] = c2;
+    c[ci + 3u*p.cStride] = c3;
+}

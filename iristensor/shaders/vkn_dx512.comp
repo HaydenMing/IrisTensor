@@ -1,0 +1,55 @@
+#version 450
+// Each workgroup reads one normalized row and reduces both LayerNorm VJP
+// moments. A supplied residual is accumulated before the sole output store.
+layout(local_size_x = 32) in;
+layout(std430, binding = 0) readonly buffer Incoming { vec4 dout[]; };
+layout(std430, binding = 1) readonly buffer Packed { vec4 affine[]; };
+layout(std430, binding = 2) readonly buffer Cache { vec4 saved[]; };
+layout(std430, binding = 3) buffer Outgoing { vec4 dx[]; };
+layout(push_constant) uniform Params { uint rows; uint width; uint accumulate; } p;
+shared vec4 sumH[32];
+shared vec4 sumHZ[32];
+
+float meanOfSum(vec4 sum) {
+    return ((sum.x + sum.z) + (sum.y + sum.w)) * (1.0 / 512.0);
+}
+
+void storeBlock(uint i, vec4 h, vec4 z, vec2 means, float invStd) {
+    vec4 value = invStd * ((h - means.x) - z * means.y);
+    if (p.accumulate != 0u) value += dx[i];
+    dx[i] = value;
+}
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    for (uint row = gl_WorkGroupID.x; row < p.rows; row += gl_NumWorkGroups.x) {
+        uint i = row * 128u + lane;
+        vec4 h0 = dout[i]       * affine[lane];
+        vec4 h1 = dout[i + 32u] * affine[lane + 32u];
+        vec4 h2 = dout[i + 64u] * affine[lane + 64u];
+        vec4 h3 = dout[i + 96u] * affine[lane + 96u];
+        vec4 z0 = saved[i], z1 = saved[i + 32u];
+        vec4 z2 = saved[i + 64u], z3 = saved[i + 96u];
+        sumH[lane] = h0 + h1 + h2 + h3;
+        sumHZ[lane] = h0*z0 + h1*z1 + h2*z2 + h3*z3;
+        barrier();
+        for (uint stride = 8u; stride >= 2u; stride >>= 2u) {
+            if (lane < stride) {
+                uint j = lane + stride;
+                uint k = lane + 2u * stride;
+                uint l = lane + 3u * stride;
+                sumH[lane] = (sumH[lane] + sumH[k]) + (sumH[j] + sumH[l]);
+                sumHZ[lane] = (sumHZ[lane] + sumHZ[k]) + (sumHZ[j] + sumHZ[l]);
+            }
+            barrier();
+        }
+        vec2 means = vec2(meanOfSum(sumH[0] + sumH[1]),
+                          meanOfSum(sumHZ[0] + sumHZ[1]));
+        float invStd = saved[p.rows * 128u + row].x;
+        storeBlock(i,       h0, z0, means, invStd);
+        storeBlock(i + 32u, h1, z1, means, invStd);
+        storeBlock(i + 64u, h2, z2, means, invStd);
+        storeBlock(i + 96u, h3, z3, means, invStd);
+        barrier();
+    }
+}

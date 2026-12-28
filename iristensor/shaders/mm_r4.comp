@@ -1,0 +1,107 @@
+#version 450
+// FP32 register tiles. Compile once per orientation (TRANS = A' + 2*B')
+// and per tile height (WIDE=0: 4x4, WIDE=1: 8x4). No workgroup barriers.
+// M must be a multiple of 32 or 64 respectively, N of 32, K of 4.
+#ifndef TRANS
+#define TRANS 0
+#endif
+#ifndef WIDE
+#define WIDE 0
+#endif
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(std430, binding = 0) readonly buffer Left  { vec4 a[]; };
+layout(std430, binding = 1) readonly buffer Right { vec4 b[]; };
+layout(std430, binding = 2) writeonly buffer Out  { vec4 c[]; };
+layout(std430, binding = 3) readonly buffer Bias  { vec4 bias[]; };
+layout(push_constant) uniform Params {
+    uint x; uint y; uint z; uint w; uint flag; float value;
+} p;
+
+// Load a tile as four row vectors. K and both row strides are in vec4 units.
+mat4 loadLeft(uint r, uint t, uint m4, uint k4) {
+#if (TRANS & 1)
+    uint at = (4u * t) * m4 + (r >> 2u);
+    return transpose(mat4(a[at], a[at + m4], a[at + 2u*m4], a[at + 3u*m4]));
+#else
+    uint at = r * k4 + t;
+    return mat4(a[at], a[at + k4], a[at + 2u*k4], a[at + 3u*k4]);
+#endif
+}
+
+vec4 updateRow(vec4 accum, vec4 row, mat4 right) {
+#if (TRANS & 2)
+    // B is already stored as contiguous K-vectors (e.g., linear weights).
+    return accum + vec4(dot(row, right[0]), dot(row, right[1]),
+                        dot(row, right[2]), dot(row, right[3]));
+#else
+    accum = fma(right[0], vec4(row.x), accum);
+    accum = fma(right[1], vec4(row.y), accum);
+    accum = fma(right[2], vec4(row.z), accum);
+    return  fma(right[3], vec4(row.w), accum);
+#endif
+}
+
+vec4 activation(vec4 v) {
+    if (p.w == 2u) return mix(v, vec4(0.0), lessThan(v, vec4(0.0)));
+    if (p.w == 3u) return tanh(clamp(v, -20.0, 20.0));
+    if (p.w == 4u) {
+        vec4 z = exp(-abs(v));
+        return mix(z, vec4(1.0), greaterThanEqual(v, vec4(0.0))) / (1.0 + z);
+    }
+    return v;
+}
+
+void main() {
+    uint m4 = p.x >> 2u, n4 = p.y >> 2u, k4 = p.z >> 2u;
+    uint col = gl_GlobalInvocationID.x;   // Units of four consecutive columns.
+    uint row = gl_GlobalInvocationID.y * (4u + 4u * uint(WIDE));
+    vec4 c0 = vec4(0), c1 = vec4(0), c2 = vec4(0), c3 = vec4(0);
+#if WIDE
+    vec4 c4 = vec4(0), c5 = vec4(0), c6 = vec4(0), c7 = vec4(0);
+#endif
+    for (uint t = 0u; t < k4; ++t) {
+#if (TRANS & 2)
+        uint bi = (col * 4u) * k4 + t;
+        mat4 right = mat4(b[bi], b[bi + k4], b[bi + 2u*k4], b[bi + 3u*k4]);
+#else
+        uint bi = (t * 4u) * n4 + col;
+        mat4 right = mat4(b[bi], b[bi + n4], b[bi + 2u*n4], b[bi + 3u*n4]);
+#endif
+        mat4 left = loadLeft(row, t, m4, k4);
+        c0 = updateRow(c0, left[0], right);
+        c1 = updateRow(c1, left[1], right);
+        c2 = updateRow(c2, left[2], right);
+        c3 = updateRow(c3, left[3], right);
+#if WIDE
+        mat4 next = loadLeft(row + 4u, t, m4, k4);
+        c4 = updateRow(c4, next[0], right);
+        c5 = updateRow(c5, next[1], right);
+        c6 = updateRow(c6, next[2], right);
+        c7 = updateRow(c7, next[3], right);
+#endif
+    }
+    if (p.w != 0u) {
+        vec4 off = bias[col];
+        c0 = activation(c0 + off);
+        c1 = activation(c1 + off);
+        c2 = activation(c2 + off);
+        c3 = activation(c3 + off);
+#if WIDE
+        c4 = activation(c4 + off);
+        c5 = activation(c5 + off);
+        c6 = activation(c6 + off);
+        c7 = activation(c7 + off);
+#endif
+    }
+    uint out0 = row * n4 + col;
+    c[out0] = c0;
+    c[out0 + n4] = c1;
+    c[out0 + 2u*n4] = c2;
+    c[out0 + 3u*n4] = c3;
+#if WIDE
+    c[out0 + 4u*n4] = c4;
+    c[out0 + 5u*n4] = c5;
+    c[out0 + 6u*n4] = c6;
+    c[out0 + 7u*n4] = c7;
+#endif
+}

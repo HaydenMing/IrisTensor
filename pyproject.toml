@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iristensor"
+version = "0.5.0"
+description = "Small Vulkan Compute FP32 training library and optional PyTorch layer bridge"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.23", "vulkan==1.3.275.1"]
+
+[tool.setuptools]
+packages = ["iristensor", "iristensor.shaders"]
+
+[tool.setuptools.package-data]
+"iristensor.shaders" = ["*.spv", "*.comp"]

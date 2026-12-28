@@ -1,0 +1,86 @@
+#version 450
+// A row uses at most 256 vec4s for T <= 1024. Keep up to four per
+// invocation and use shared memory only for the workgroup reductions.
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) buffer Scores { vec4 data[]; };
+layout(std430, binding = 1) readonly buffer LagPrior { float prior[]; };
+layout(push_constant) uniform Params {
+    uint tokens; uint heads; uint hasPrior; uint unused1; uint unused2; float scale;
+} p;
+
+shared float scratch[64];
+const float NEG_MAX = -3.402823466e38;
+
+float max4(uint i, uint s) {
+    return max(max(scratch[i], scratch[i + 2u*s]),
+               max(scratch[i + s], scratch[i + 3u*s]));
+}
+
+float sum4(uint i, uint s) {
+    return (scratch[i] + scratch[i + 2u*s]) +
+           (scratch[i + s] + scratch[i + 3u*s]);
+}
+
+void main() {
+    uint row = gl_WorkGroupID.y;
+    uint pitch = p.tokens >> 2u;
+    uint base = (gl_WorkGroupID.z * p.tokens + row) * pitch;
+    uint last = row >> 2u;
+    uint lane = gl_LocalInvocationID.x;
+    bvec4 valid = lessThanEqual(uvec4(0u, 1u, 2u, 3u), uvec4(row & 3u));
+    vec4 values[4];
+    float peak = NEG_MAX;
+    for (uint k = 0u; k < 4u; ++k) {
+        uint j = lane + 64u*k;
+        if (j <= last) {
+            vec4 x = data[base + j] * p.scale;
+            if (p.hasPrior != 0u) {
+                // The last partial vector contains future keys. Clamp each
+                // index before loading, then discard the future components.
+                uint lag = row - 4u*j;
+                x += vec4(prior[lag], prior[max(lag, 1u) - 1u],
+                          prior[max(lag, 2u) - 2u], prior[max(lag, 3u) - 3u]);
+            }
+            if (j == last) x = mix(vec4(NEG_MAX), x, valid);
+            values[k] = x;
+            peak = max(peak, max(max(x.x, x.y), max(x.z, x.w)));
+        }
+    }
+    // Each level reads four disjoint positions with the original binary
+    // tree order. The last four numbers are reduced locally by every lane.
+    scratch[lane] = peak;
+    barrier();
+    if (lane < 16u) scratch[lane] = max4(lane, 16u);
+    barrier();
+    if (lane < 4u) scratch[lane] = max4(lane, 4u);
+    barrier();
+    float rowMax = max4(0u, 1u);
+    barrier();
+
+    float total = 0.0;
+    for (uint k = 0u; k < 4u; ++k) {
+        uint j = lane + 64u*k;
+        if (j <= last) {
+            vec4 weight = exp(values[k] - vec4(rowMax));
+            if (j == last) weight = mix(vec4(0.0), weight, valid);
+            values[k] = weight;
+            total += dot(weight, vec4(1.0));
+        }
+    }
+    scratch[lane] = total;
+    barrier();
+    if (lane < 16u) scratch[lane] = sum4(lane, 16u);
+    barrier();
+    if (lane < 4u) scratch[lane] = sum4(lane, 4u);
+    barrier();
+    float inv = 1.0 / sum4(0u, 1u);
+    for (uint k = 0u; k < 4u; ++k) {
+        uint j = lane + 64u*k;
+        if (j < pitch) {
+            // Cache is a full probability matrix, including exact mask zeros.
+            vec4 v = vec4(0.0);
+            if (j <= last) v = values[k] * inv;
+            data[base + j] = v;
+        }
+    }
+}

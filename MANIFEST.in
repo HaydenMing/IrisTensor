@@ -1,0 +1,4 @@
+include README.md README.zh-CN.md RELEASE.md
+include train_transformer.py train_transformer_epochs.py
+include tools/compile_shaders.py tools/check_release.py
+recursive-include iristensor/shaders *.comp *.spv

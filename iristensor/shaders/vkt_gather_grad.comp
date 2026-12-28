@@ -1,0 +1,36 @@
+#version 450
+// Each lane owns a unique (token or position, feature) output. Adjacent
+// lanes visit adjacent columns of dX. Empty buckets yield exactly zero.
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer InputGrad { float dx[]; };
+layout(std430, binding = 1) readonly buffer Lookup { uint links[]; };
+layout(std430, binding = 2) writeonly buffer WeightGrad { float dw[]; };
+layout(std430, binding = 3) writeonly buffer PositionGrad { float dp[]; };
+layout(push_constant) uniform Params {
+    uint rows; uint steps; uint start; uint vocab; uint width; float unused;
+} p;
+
+void main() {
+    uint tiles = (p.rows + 127u) / 128u;
+    uint nextBase = tiles * p.vocab;
+    for (uint key = gl_WorkGroupID.y; key < p.vocab + p.steps; key += gl_NumWorkGroups.y) {
+        for (uint d = gl_GlobalInvocationID.x; d < p.width; d += gl_NumWorkGroups.x * 128u) {
+            float total = 0.0;
+            if (key < p.vocab) {
+                for (uint tile = 0u; tile < tiles; ++tile) {
+                    uint row = links[tile * p.vocab + key];
+                    while (row < p.rows) {
+                        total += dx[row * p.width + d];
+                        row = links[nextBase + row];
+                    }
+                }
+                dw[key * p.width + d] = total;
+            } else {
+                uint t = key - p.vocab;
+                for (uint row = t; row < p.rows; row += p.steps)
+                    total += dx[row * p.width + d];
+                dp[t * p.width + d] = total;
+            }
+        }
+    }
+}

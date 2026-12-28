@@ -1,0 +1,28 @@
+#version 450
+// Produce partial mean-square errors and optionally cache d(loss)/d(prediction).
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer Prediction { float x[]; };
+layout(std430, binding = 1) readonly buffer Target { float t[]; };
+layout(std430, binding = 2) writeonly buffer PartialLoss { float partial[]; };
+layout(std430, binding = 3) writeonly buffer Grad { float grad[]; };
+layout(push_constant) uniform Params {
+    uint count; uint needGrad; uint z; uint w; uint unused; float invCount;
+} p;
+shared float sums[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    float total = 0.0;
+    for (uint i = gl_GlobalInvocationID.x; i < p.count; i += gl_NumWorkGroups.x * 128u) {
+        float diff = x[i] - t[i];
+        total += diff * diff;
+        if (p.needGrad != 0u) grad[i] = (2.0 * p.invCount) * diff;
+    }
+    sums[lane] = total;
+    barrier();
+    for (uint offset = 64u; offset > 0u; offset >>= 1u) {
+        if (lane < offset) sums[lane] += sums[lane + offset];
+        barrier();
+    }
+    if (lane == 0u) partial[gl_WorkGroupID.x] = sums[0] * p.invCount;
+}

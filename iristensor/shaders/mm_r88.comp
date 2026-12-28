@@ -1,0 +1,136 @@
+#version 450
+// 8x8 register tile / 64x64 workgroup tile. One invocation owns two
+// four-column strips, separated by 32 columns for contiguous lane accesses.
+// Dispatch (N/64,M/64,1). M,N multiples of 64, K multiple of 4.
+#ifndef TRANS
+#define TRANS 0
+#endif
+layout(local_size_x = 8, local_size_y = 8) in;
+#if TRANS == 0
+layout(std430, binding = 0) readonly buffer Left  { float a[]; };
+#else
+layout(std430, binding = 0) readonly buffer Left  { vec4 a[]; };
+#endif
+layout(std430, binding = 1) readonly buffer Right { vec4 b[]; };
+layout(std430, binding = 2) writeonly buffer Out  { vec4 c[]; };
+layout(std430, binding = 3) readonly buffer Bias  { vec4 bias[]; };
+layout(push_constant) uniform Params {
+    uint x; uint y; uint z; uint w; uint flag; float value;
+} p;
+
+#if (TRANS & 2)
+// The reduction dimension of B is contiguous. Reuse four-element loads
+// across all eight rows. Each mat4 column holds four successive K elements.
+mat4 loadA(uint row, uint t) {
+#if (TRANS & 1)
+    uint stride = p.x >> 2u;
+    uint at = t * p.x + (row >> 2u);
+    return transpose(mat4(a[at], a[at + stride], a[at + 2u*stride], a[at + 3u*stride]));
+#else
+    uint stride = p.z >> 2u;
+    uint at = row * stride + t;
+    return mat4(a[at], a[at + stride], a[at + 2u*stride], a[at + 3u*stride]);
+#endif
+}
+
+mat4 loadB(uint col, uint t) {
+    uint stride = p.z >> 2u;
+    uint at = col * p.z + t;
+    return mat4(b[at], b[at + stride], b[at + 2u*stride], b[at + 3u*stride]);
+}
+
+vec4 fourDots(vec4 v, mat4 r) {
+    return vec4(dot(v, r[0]), dot(v, r[1]), dot(v, r[2]), dot(v, r[3]));
+}
+
+mat4 dots(mat4 l, mat4 r) {
+    return mat4(fourDots(l[0], r), fourDots(l[1], r), fourDots(l[2], r), fourDots(l[3], r));
+}
+#else
+// A non-transposed B permits streaming a single outer product at a time:
+// avoid simultaneously keeping 8x4 left and 4x8 right tiles live as well
+// as 64 independent FP32 accumulators.
+vec4 fourRows(uint row, uint k) {
+#if (TRANS & 1)
+    return a[k * (p.x >> 2u) + (row >> 2u)];
+#else
+    uint at = row * p.z + k;
+    return vec4(a[at], a[at + p.z], a[at + 2u*p.z], a[at + 3u*p.z]);
+#endif
+}
+
+void rank1(inout mat4 q, vec4 l, vec4 r) {
+    q[0] = fma(r, vec4(l.x), q[0]);
+    q[1] = fma(r, vec4(l.y), q[1]);
+    q[2] = fma(r, vec4(l.z), q[2]);
+    q[3] = fma(r, vec4(l.w), q[3]);
+}
+
+void stepK(uint row, uint col, uint k,
+           inout mat4 q00, inout mat4 q10, inout mat4 q01, inout mat4 q11) {
+    vec4 l0 = fourRows(row, k), l1 = fourRows(row + 4u, k);
+    uint at = k * (p.y >> 2u) + col;
+    vec4 r0 = b[at], r1 = b[at + 8u];
+    rank1(q00, l0, r0);
+    rank1(q10, l1, r0);
+    rank1(q01, l0, r1);
+    rank1(q11, l1, r1);
+}
+#endif
+
+vec4 activation(vec4 v) {
+    if (p.w == 2u) return mix(v, vec4(0.0), lessThan(v, vec4(0.0)));
+    if (p.w == 3u) return tanh(clamp(v, -20.0, 20.0));
+    if (p.w == 4u) {
+        vec4 z = exp(-abs(v));
+        return mix(z, vec4(1.0), greaterThanEqual(v, vec4(0.0))) / (1.0 + z);
+    }
+    return v;
+}
+
+mat4 finish(mat4 q, vec4 offset) {
+    return mat4(activation(q[0] + offset), activation(q[1] + offset),
+                activation(q[2] + offset), activation(q[3] + offset));
+}
+
+void store4(uint at, uint stride, mat4 q) {
+    c[at] = q[0];
+    c[at + stride] = q[1];
+    c[at + 2u*stride] = q[2];
+    c[at + 3u*stride] = q[3];
+}
+
+void main() {
+    uint row = gl_GlobalInvocationID.y * 8u;
+    uint col = gl_WorkGroupID.x * 16u + gl_LocalInvocationID.x;
+    mat4 q00 = mat4(0.0), q10 = mat4(0.0), q01 = mat4(0.0), q11 = mat4(0.0);
+#if (TRANS & 2)
+    for (uint t = 0u; t < (p.z >> 2u); ++t) {
+        mat4 l0 = loadA(row, t), l1 = loadA(row + 4u, t);
+        mat4 r0 = loadB(col, t);
+        q00 += dots(l0, r0);
+        q10 += dots(l1, r0);
+        mat4 r1 = loadB(col + 8u, t);
+        q01 += dots(l0, r1);
+        q11 += dots(l1, r1);
+    }
+#else
+    for (uint k = 0u; k < p.z; k += 2u) {
+        stepK(row, col, k, q00, q10, q01, q11);
+        stepK(row, col, k + 1u, q00, q10, q01, q11);
+    }
+#endif
+    if (p.w != 0u) {
+        vec4 off0 = bias[col], off1 = bias[col + 8u];
+        q00 = finish(q00, off0);
+        q10 = finish(q10, off0);
+        q01 = finish(q01, off1);
+        q11 = finish(q11, off1);
+    }
+    uint stride = p.y >> 2u;
+    uint base = row * stride + col;
+    store4(base, stride, q00);
+    store4(base + 4u*stride, stride, q10);
+    store4(base + 8u, stride, q01);
+    store4(base + 4u*stride + 8u, stride, q11);
+}

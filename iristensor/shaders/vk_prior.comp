@@ -1,0 +1,32 @@
+#version 450
+// Empirical lag profile of the training INPUTS. Last target column is
+// physically adjacent to each sequence but excluded from every statistic.
+// For row i and column j, the distance to the NEXT token is i-j+1.
+layout(local_size_x=128) in;
+layout(std430,binding=0) readonly buffer Tokens { float ids[]; };
+layout(std430,binding=1) writeonly buffer Bias { float prior[]; };
+layout(push_constant) uniform P {
+    uint t; uint samples; uint vocab; uint unused; uint other; float gain;
+} p;
+shared uint sums[128];
+void main() {
+    uint lag=gl_WorkGroupID.x+1u, lane=gl_LocalInvocationIndex;
+    uint width=p.t-lag;
+    uint count=width*p.samples;
+    uint matched=0u;
+    for(uint i=lane;i<count;i+=128u) {
+        uint base=(i/width)*(p.t+1u)+(i%width);
+        matched += uint(ids[base]==ids[base+lag]);
+    }
+    sums[lane]=matched;
+    barrier();
+    for(uint s=64u;s>0u;s>>=1u) {
+        if(lane<s) sums[lane]+=sums[lane+s];
+        barrier();
+    }
+    if(lane==0u) {
+        float n=float(count);
+        float strength=max(0.0,(float(sums[0])-n/float(p.vocab))/(n+32.0));
+        prior[lag-1u]=p.gain*strength*strength;
+    }
+}

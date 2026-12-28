@@ -1,0 +1,41 @@
+#version 450
+// Each group owns eight complete output columns, avoiding global atomics.
+layout(local_size_x = 8, local_size_y = 16) in;
+layout(std430, binding = 0) readonly buffer Incoming { float dout[]; };
+layout(std430, binding = 1) readonly buffer Cache { float saved[]; };
+layout(std430, binding = 2) writeonly buffer WeightGrad { float dweight[]; };
+layout(std430, binding = 3) writeonly buffer BiasGrad { float dbias[]; };
+layout(push_constant) uniform Params { uint rows; uint width; } p;
+shared vec2 sums[128];
+
+vec2 contribution(uint row, uint col) {
+    uint i = row * p.width + col;
+    return vec2(dout[i] * saved[i], dout[i]);
+}
+
+void main() {
+    uint x = gl_LocalInvocationID.x;
+    uint y = gl_LocalInvocationID.y;
+    uint lane = gl_LocalInvocationIndex;
+    for (uint base = 8u * gl_WorkGroupID.x; base < p.width; base += 8u * gl_NumWorkGroups.x) {
+        uint col = base + x;
+        vec2 a = vec2(0.0), b = vec2(0.0);
+        if (col < p.width) {
+            for (uint row = y; row < p.rows; row += 32u) {
+                a += contribution(row, col);
+                if (row + 16u < p.rows) b += contribution(row + 16u, col);
+            }
+        }
+        sums[lane] = a + b;
+        barrier();
+        for (uint stride = 64u; stride >= 8u; stride >>= 1u) {
+            if (lane < stride) sums[lane] += sums[lane + stride];
+            barrier();
+        }
+        if (y == 0u && col < p.width) {
+            dweight[col] = sums[x].x;
+            dbias[col] = sums[x].y;
+        }
+        barrier();
+    }
+}

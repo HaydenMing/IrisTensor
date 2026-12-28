@@ -1,0 +1,172 @@
+#version 450
+// FP32 64x64 workgroup, 8x4 register microtile. Dispatch (N/64,M/64,1).
+// Both matrix dimensions must be multiples of 64, K a multiple of PANEL.
+// TRANS = transpose_A | (transpose_B << 1). No subgroup extensions required.
+// Each variant uses exactly 16 KiB shared storage and 128 invocations.
+#ifndef TRANS
+#define TRANS 0
+#endif
+#ifndef PANEL
+#define PANEL 16
+#endif
+#if PANEL != 16 && PANEL != 32
+#error Unsupported GEMM panel size
+#endif
+
+layout(local_size_x = 16, local_size_y = 8) in;
+layout(std430, binding = 0) readonly buffer Left  { vec4 a[]; };
+layout(std430, binding = 1) readonly buffer Right { vec4 b[]; };
+layout(std430, binding = 2) writeonly buffer Out  { vec4 c[]; };
+layout(std430, binding = 3) readonly buffer Bias  { vec4 bias[]; };
+layout(push_constant) uniform Params {
+    uint x; uint y; uint z; uint w; uint flag; float value;
+} p;
+
+const uint K4 = uint(PANEL) / 4u;
+const uint ROT = 16u / K4;
+shared float sa[2048];
+shared float sb[2048];
+
+// Cooperatively stage two panels in K-major order. Each invocation issues
+// PANEL/8 aligned vec4 reads per operand. If the physical row runs along K,
+// transpose during the store, distributing successive vec4 packets across
+// the low four address bits. Otherwise split a contiguous vector into four
+// 16-lane stripes. The index transform below is inverted by rankOne().
+void loadPanels(uint base, uint stage, uint tileM, uint tileN) {
+    for (uint i = gl_LocalInvocationIndex; i < uint(PANEL)*16u; i += 128u) {
+        uint q = i / K4;
+        uint k4 = i % K4;
+        uint stripe = q & 3u;
+        uint transposed = stage + 256u*k4 + 16u*stripe
+                        + ((q >> 2u) ^ stripe ^ (k4*ROT));
+        uint straight = stage + 64u*(i >> 4u) + (i & 15u);
+#if (TRANS & 1)
+        uint ai = (base + (i >> 4u)) * (p.x >> 2u) + tileM*16u + (i & 15u);
+        vec4 av = a[ai];
+        sa[straight]       = av.x;
+        sa[straight + 16u] = av.y;
+        sa[straight + 32u] = av.z;
+        sa[straight + 48u] = av.w;
+#else
+        uint ai = (tileM*64u + q) * (p.z >> 2u) + (base >> 2u) + k4;
+        vec4 av = a[ai];
+        sa[transposed]        = av.x;
+        sa[transposed + 64u]  = av.y;
+        sa[transposed + 128u] = av.z;
+        sa[transposed + 192u] = av.w;
+#endif
+#if (TRANS & 2)
+        uint bi = (tileN*64u + q) * (p.z >> 2u) + (base >> 2u) + k4;
+        vec4 bv = b[bi];
+        sb[transposed]        = bv.x;
+        sb[transposed + 64u]  = bv.y;
+        sb[transposed + 128u] = bv.z;
+        sb[transposed + 192u] = bv.w;
+#else
+        uint bi = (base + (i >> 4u)) * (p.y >> 2u) + tileN*16u + (i & 15u);
+        vec4 bv = b[bi];
+        sb[straight]       = bv.x;
+        sb[straight + 16u] = bv.y;
+        sb[straight + 32u] = bv.z;
+        sb[straight + 48u] = bv.w;
+#endif
+    }
+}
+
+// In the transposed layout the stripe (0,1,2,3) is XORed into the
+// four-wide packet ID. For A, the second packet holds microtile rows 4..7.
+void rankOne(uint ia, uint ib, inout mat4 lo, inout mat4 hi) {
+#if (TRANS & 2)
+    vec4 v = vec4(sb[ib], sb[ib ^ 17u], sb[ib ^ 34u], sb[ib ^ 51u]);
+#else
+    vec4 v = vec4(sb[ib], sb[ib + 16u], sb[ib + 32u], sb[ib + 48u]);
+#endif
+#if (TRANS & 1)
+    lo[0] = fma(v, vec4(sa[ia]),       lo[0]);
+    lo[1] = fma(v, vec4(sa[ia + 16u]), lo[1]);
+    lo[2] = fma(v, vec4(sa[ia + 32u]), lo[2]);
+    lo[3] = fma(v, vec4(sa[ia + 48u]), lo[3]);
+    hi[0] = fma(v, vec4(sa[ia + 1u]),  hi[0]);
+    hi[1] = fma(v, vec4(sa[ia + 17u]), hi[1]);
+    hi[2] = fma(v, vec4(sa[ia + 33u]), hi[2]);
+    hi[3] = fma(v, vec4(sa[ia + 49u]), hi[3]);
+#else
+    lo[0] = fma(v, vec4(sa[ia]),       lo[0]);
+    lo[1] = fma(v, vec4(sa[ia ^ 17u]), lo[1]);
+    lo[2] = fma(v, vec4(sa[ia ^ 34u]), lo[2]);
+    lo[3] = fma(v, vec4(sa[ia ^ 51u]), lo[3]);
+    hi[0] = fma(v, vec4(sa[ia ^ 1u]),  hi[0]);
+    hi[1] = fma(v, vec4(sa[ia ^ 16u]), hi[1]);
+    hi[2] = fma(v, vec4(sa[ia ^ 35u]), hi[2]);
+    hi[3] = fma(v, vec4(sa[ia ^ 50u]), hi[3]);
+#endif
+}
+
+vec4 activate(vec4 v) {
+    if (p.w == 2u) return mix(v, vec4(0.0), lessThan(v, vec4(0.0)));
+    if (p.w == 3u) return tanh(clamp(v, -20.0, 20.0));
+    if (p.w == 4u) {
+        vec4 z = exp(-abs(v));
+        return mix(z, vec4(1.0), greaterThanEqual(v, vec4(0.0))) / (1.0 + z);
+    }
+    return v;
+}
+
+void main() {
+    uint tileM = gl_WorkGroupID.y;
+    uint tileN = gl_WorkGroupID.x;
+    uint x = gl_LocalInvocationID.x;
+    uint y = gl_LocalInvocationID.y;
+    mat4 lo = mat4(0.0), hi = mat4(0.0);
+    for (uint base = 0u; base < p.z; base += uint(PANEL)) {
+#if PANEL == 16
+        // Alternating halves: the barrier after loading slab i+1 also
+        // retires every read of slab i before slab i+2 reuses its storage.
+        uint stage = (base & 16u) * 64u;
+#else
+        uint stage = 0u;
+#endif
+        loadPanels(base, stage, tileM, tileN);
+        barrier();
+        for (uint t = 0u; t < K4; ++t) {
+            uint ia = stage + 256u*t + 2u*y;
+            uint ib = stage + 256u*t + x;
+#if !(TRANS & 1)
+            ia ^= t*ROT;
+#endif
+#if (TRANS & 2)
+            ib ^= t*ROT;
+#endif
+            rankOne(ia,        ib,        lo, hi);
+            rankOne(ia + 64u,  ib + 64u,  lo, hi);
+            rankOne(ia + 128u, ib + 128u, lo, hi);
+            rankOne(ia + 192u, ib + 192u, lo, hi);
+        }
+#if PANEL == 32
+        // One full-size panel occupies the entire shared allocation.
+        barrier();
+#endif
+    }
+    uint col = tileN*16u + x;
+    if (p.w != 0u) {
+        vec4 off = bias[col];
+        lo[0] = activate(lo[0] + off);
+        lo[1] = activate(lo[1] + off);
+        lo[2] = activate(lo[2] + off);
+        lo[3] = activate(lo[3] + off);
+        hi[0] = activate(hi[0] + off);
+        hi[1] = activate(hi[1] + off);
+        hi[2] = activate(hi[2] + off);
+        hi[3] = activate(hi[3] + off);
+    }
+    uint stride = p.y >> 2u;
+    uint at = (tileM*64u + 8u*y) * stride + col;
+    c[at] = lo[0];
+    c[at + stride] = lo[1];
+    c[at + 2u*stride] = lo[2];
+    c[at + 3u*stride] = lo[3];
+    c[at + 4u*stride] = hi[0];
+    c[at + 5u*stride] = hi[1];
+    c[at + 6u*stride] = hi[2];
+    c[at + 7u*stride] = hi[3];
+}

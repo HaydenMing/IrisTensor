@@ -1,0 +1,42 @@
+#version 450
+// One workgroup updates four adjacent columns. Produce both dZ and db
+// while each incoming gradient and saved activation is in a register.
+layout(local_size_x = 4, local_size_y = 32) in;
+layout(std430, binding = 0) readonly buffer Incoming { float g[]; };
+layout(std430, binding = 1) readonly buffer Output { float y[]; };
+layout(std430, binding = 2) writeonly buffer Outgoing { float dz[]; };
+layout(std430, binding = 3) writeonly buffer Bias { float db[]; };
+layout(push_constant) uniform Params {
+    uint rows; uint cols; uint kind;
+} p;
+shared float sums[128];
+
+void main() {
+    uint x = gl_LocalInvocationID.x, lane = gl_LocalInvocationID.y;
+    uint localIndex = gl_LocalInvocationIndex;
+    for (uint base = gl_WorkGroupID.x * 4u; base < p.cols; base += gl_NumWorkGroups.x * 4u) {
+        uint col = base + x;
+        float total = 0.0;
+        if (col < p.cols) {
+            for (uint row = lane; row < p.rows; row += 32u) {
+                uint i = row * p.cols + col;
+                float a = y[i];
+                float derivative = p.kind == 1u ? (a > 0.0 ? 1.0 : 0.0)
+                                 : p.kind == 2u ? a * (1.0 - a)
+                                 : 1.0 - a * a;
+                float value = g[i] * derivative;
+                dz[i] = value;
+                total += value;
+            }
+        }
+        // Even lanes beyond the last column participate in every barrier.
+        sums[localIndex] = total;
+        barrier();
+        for (uint offset = 64u; offset > 2u; offset >>= 1u) {
+            if (localIndex < offset) sums[localIndex] += sums[localIndex + offset];
+            barrier();
+        }
+        if (lane == 0u && col < p.cols) db[col] = sums[x];
+        barrier();
+    }
+}

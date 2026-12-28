@@ -1,0 +1,73 @@
+#version 450
+// dK = dS^T Q or dV = P^T dO. The source matrix remains in row-major
+// order. Each left vec4 supplies the coefficients for four output rows.
+layout(local_size_x = 16, local_size_y = 4) in;
+layout(std430, binding = 0) readonly buffer Lower { vec4 a[]; };
+layout(std430, binding = 1) readonly buffer Right { vec4 b[]; };
+layout(std430, binding = 2) writeonly buffer PackedGrad { vec4 c[]; };
+layout(push_constant) uniform Params {
+    uint tokens; uint heads; uint bStride; uint cStride; uint cOffset; float scale;
+} p;
+
+void main() {
+    uint plane = gl_WorkGroupID.z;
+    uint sampleStart = (plane / p.heads) * p.tokens;
+    uint col = (plane % p.heads) * 16u + gl_GlobalInvocationID.x;
+    uint row = 4u * gl_GlobalInvocationID.y;
+    uint pitch = p.tokens >> 2u;
+    uint ai = plane * p.tokens * pitch + gl_GlobalInvocationID.y;
+    uint bi = sampleStart * p.bStride + col;
+    // Start at the diagonal. Key row+i only receives contributions from
+    // queries >= row+i. Compute its first term directly and omit the six
+    // masked terms, preserving increasing query order in each accumulator.
+    uint diag = ai + row*pitch;
+    uint top = bi + row*p.bStride;
+    vec4 l0d = a[diag], l1d = a[diag + pitch];
+    vec4 l2d = a[diag + 2u*pitch], l3d = a[diag + 3u*pitch];
+    vec4 r0d = b[top], r1d = b[top + p.bStride];
+    vec4 r2d = b[top + 2u*p.bStride], r3d = b[top + 3u*p.bStride];
+    vec4 c0 = r0d * l0d.x;
+    vec4 c1 = r1d * l1d.y;
+    vec4 c2 = r2d * l2d.z;
+    vec4 c3 = r3d * l3d.w;
+    c0 = fma(r1d, vec4(l1d.x), c0);
+    c0 = fma(r2d, vec4(l2d.x), c0);
+    c1 = fma(r2d, vec4(l2d.y), c1);
+    c0 = fma(r3d, vec4(l3d.x), c0);
+    c1 = fma(r3d, vec4(l3d.y), c1);
+    c2 = fma(r3d, vec4(l3d.z), c2);
+    // Strictly later query blocks are dense.
+    for (uint k = row + 4u; k < p.tokens; k += 4u) {
+        uint la = ai + k*pitch;
+        uint rb = bi + k*p.bStride;
+        vec4 l0 = a[la];
+        vec4 l1 = a[la + pitch];
+        vec4 l2 = a[la + 2u*pitch];
+        vec4 l3 = a[la + 3u*pitch];
+        vec4 r0 = b[rb];
+        vec4 r1 = b[rb + p.bStride];
+        vec4 r2 = b[rb + 2u*p.bStride];
+        vec4 r3 = b[rb + 3u*p.bStride];
+        c0 = fma(r0, vec4(l0.x), c0);
+        c1 = fma(r0, vec4(l0.y), c1);
+        c2 = fma(r0, vec4(l0.z), c2);
+        c3 = fma(r0, vec4(l0.w), c3);
+        c0 = fma(r1, vec4(l1.x), c0);
+        c1 = fma(r1, vec4(l1.y), c1);
+        c2 = fma(r1, vec4(l1.z), c2);
+        c3 = fma(r1, vec4(l1.w), c3);
+        c0 = fma(r2, vec4(l2.x), c0);
+        c1 = fma(r2, vec4(l2.y), c1);
+        c2 = fma(r2, vec4(l2.z), c2);
+        c3 = fma(r2, vec4(l2.w), c3);
+        c0 = fma(r3, vec4(l3.x), c0);
+        c1 = fma(r3, vec4(l3.y), c1);
+        c2 = fma(r3, vec4(l3.z), c2);
+        c3 = fma(r3, vec4(l3.w), c3);
+    }
+    uint ci = (sampleStart + row) * p.cStride + p.cOffset + col;
+    c[ci] = c0;
+    c[ci + p.cStride] = c1;
+    c[ci + 2u*p.cStride] = c2;
+    c[ci + 3u*p.cStride] = c3;
+}

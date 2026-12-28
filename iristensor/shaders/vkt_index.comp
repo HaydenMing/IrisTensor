@@ -1,0 +1,59 @@
+#version 450
+// One workgroup owns a tile of 128 input rows. Each vocabulary ID has one
+// head per tile. Links are global row indices, with p.rows denoting "end".
+// No atomics or zero-fill pass: a unique writer initializes every entry.
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer Tokens { float ids[]; };
+layout(std430, binding = 1) writeonly buffer Lookup { uint links[]; };
+layout(push_constant) uniform Params {
+    uint rows; uint steps; uint start; uint vocab; uint width; float unused;
+} p;
+#ifdef REPLAY
+layout(std430,binding=4) readonly buffer Clock { uint iteration; uint offset; } replay;
+#define TOKEN_START replay.offset
+#else
+#define TOKEN_START p.start
+#endif
+shared uint tokens[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    uint tileCount = (p.rows + 127u) / 128u;
+    for (uint tile = gl_WorkGroupID.x; tile < tileCount; tile += gl_NumWorkGroups.x) {
+        uint base = tile * 128u;
+        uint row = base + lane;
+        uint count = min(128u, p.rows - base);
+        uint token = p.vocab;
+        if (row < p.rows) {
+            float id = ids[TOKEN_START + row + row / p.steps];
+            if (id >= 0.0 && id < float(p.vocab) && floor(id) == id)
+                token = uint(id);
+        }
+        tokens[lane] = token;
+        barrier();
+
+        // Work entirely from shared memory. Preserve ascending row order
+        // even when a token occurs repeatedly in every tile.
+        for (uint id = lane; id < p.vocab; id += 128u) {
+            uint head = p.rows;
+            for (uint j = 0u; j < count; ++j) {
+                if (tokens[j] == id) {
+                    head = base + j;
+                    break;
+                }
+            }
+            links[tile * p.vocab + id] = head;
+        }
+        if (row < p.rows) {
+            uint nextRow = p.rows;
+            for (uint j = lane + 1u; j < count; ++j) {
+                if (tokens[j] == token) {
+                    nextRow = base + j;
+                    break;
+                }
+            }
+            links[tileCount * p.vocab + row] = nextRow;
+        }
+        barrier();
+    }
+}
