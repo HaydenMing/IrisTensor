@@ -2,7 +2,9 @@
 
 **Use Intel integrated graphics to accelerate Python workloads without an NVIDIA GPU.**
 
-[简体中文](README.zh-CN.md) · [Download v0.5.0](https://github.com/HaydenMing/IrisTensor/releases/tag/v0.5.0) · [Release notes](RELEASE.md)
+[简体中文](README.zh-CN.md) · **[User guide](docs/README.md)** · [Download v0.5.0](https://github.com/HaydenMing/IrisTensor/releases/tag/v0.5.0) · [Release notes](RELEASE.md)
+
+> **New to IrisTensor?** [Download the source ZIP with examples and documentation](https://github.com/HaydenMing/IrisTensor/archive/refs/heads/main.zip), extract it and open `START_HERE.html`. The [online guide](docs/README.md) takes you from installation and GPU checks through training on a CSV file and loading saved weights.
 
 Many PyTorch examples put a model on the GPU with one call to `.cuda()`. On a laptop with only integrated graphics, those programs often run on the CPU or stop with a CUDA error. IrisTensor gives you a way to use the GPU already in your laptop while keeping familiar Python code.
 
@@ -145,6 +147,17 @@ For a one-off operation on NumPy arrays, compare the first and third rows. If on
 One Intel Iris Xe user reported **2.915×** the training throughput of a PyTorch CPU baseline on a synthetic sequence task. That run used a specialized Vulkan trainer with the `.cuda()` bridge disabled. It runs the forward pass, gradients and AdamW updates on the GPU. The full configuration and raw logs were unavailable, and the result has yet to be independently reproduced.
 
 The [benchmark guide](docs/transformer.md) covers running CPU and Vulkan sequentially, training for 200 epochs, interpreting validation accuracy and understanding what the timer includes.
+
+## Runnable examples
+
+Run these from the extracted source directory using the Python environment where you installed IrisTensor. Only the third example needs PyTorch.
+
+| Command | What to check |
+| --- | --- |
+| [`python examples/first_vulkan.py`](examples/first_vulkan.py) | Verify the Intel GPU, the matrix product and a new Vulkan dispatch |
+| [`python examples/native_regression.py`](examples/native_regression.py) | Train, validate, save and reload weights, then verify a prediction |
+| [`python examples/torch_cuda.py`](examples/torch_cuda.py) | Train a binary classifier and count forward and backward matrix products |
+| [`python examples/solve_grid.py`](examples/solve_grid.py) | Solve a 2-D grid iteratively and check the maximum absolute residual with NumPy |
 
 ## Source and development
 

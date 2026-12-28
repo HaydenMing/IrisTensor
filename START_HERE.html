@@ -1,0 +1,1214 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IrisTensor · 操作手册 / User guide</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#18273b;--accent:#00675e;--line:#d6e2e5;--paper:#f6f9fb;--top:64px;
+  scroll-padding-top:calc(var(--top) + 20px)}
+body{margin:0;color:var(--ink);background:var(--paper);
+  font:16px/1.72 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-underline-offset:3px;overflow-wrap:anywhere}
+a:hover{color:#0b488d}
+header{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid var(--line)}
+.bar,section{max-width:1190px;margin:auto;padding:0 30px}
+.bar,.brand,.switch,.tools{display:flex;align-items:center;gap:10px}
+.bar,.tools{justify-content:space-between}
+.bar{height:var(--top)}
+.brand{font-size:21px;letter-spacing:-.6px;font-weight:700;color:var(--ink);text-decoration:none}
+.brand small{font:600 12px/1.6 Consolas,monospace;color:var(--accent);letter-spacing:0}
+.switch{font-size:13px;font-weight:600;gap:2px;border:1px solid var(--line);padding:3px;border-radius:9px}
+.switch a{padding:4px 11px;line-height:1.6;text-decoration:none;border-radius:6px}
+.switch [aria-current]{color:white;background:var(--accent)}
+section:not([hidden]){display:grid;grid-template-columns:235px minmax(0,1fr);gap:40px;
+  align-items:start;padding-top:32px;padding-bottom:80px}
+aside{position:sticky;top:calc(var(--top) + 30px);max-height:calc(100vh - var(--top) - 48px);overflow:auto}
+summary{cursor:pointer;font-size:13px;letter-spacing:1.3px;text-transform:uppercase;
+  color:#506478;font-weight:700;padding:10px 12px}
+nav{counter-reset:item;margin-top:8px}
+nav a{display:flex;align-items:baseline;gap:12px;counter-increment:item;font-size:14px;line-height:1.5;
+  color:#33495e;text-decoration:none;padding:10px 12px;margin:2px 0;border-radius:7px}
+nav a:before{content:counter(item,decimal-leading-zero);font:600 12px Consolas,monospace;color:#5b717f}
+nav a:hover,nav [aria-current]{background:#dff1ec;color:var(--accent);font-weight:600}
+article{background:white;padding:clamp(20px,4vw,52px);border:1px solid var(--line);border-radius:16px;
+  overflow-wrap:anywhere;min-width:0}
+h1,h2,h3{line-height:1.32;margin:1.4em 0 .65em;text-wrap:balance}
+h1{font-size:clamp(27px,3.2vw,38px);margin:0;letter-spacing:-.6px}
+h1+p{font-size:14px;color:#526879}
+h2{font-size:24px;margin-top:2em;padding-top:1.4em;border-top:1px solid var(--line)}
+h3{font-size:19px;color:#154772}
+p,ul,ol{margin:.8em 0}
+ul,ol{padding-left:1.45em}
+li+li{margin-top:.45em}
+blockquote{margin:1.2em 0;background:#eff9f6;padding:2px 18px;border-left:3px solid #008b7b}
+code{font: .9em/1.55 Consolas,"Cascadia Mono",monospace;background:#edf3f7;color:#163e68;
+  padding:.1em .28em;border-radius:4px}
+pre,.tools{background:#142537;color:#edf7ff;border-radius:9px}
+pre{overflow:auto;padding:16px 20px;line-height:1.5;margin:1.2em 0}
+pre code{padding:0;background:none;color:inherit;font-size:14px}
+.tools{background:#22384f;border-radius:9px 9px 0 0;margin-top:1.2em;padding:7px 12px 7px 20px;
+  font:600 12px/1.6 "Segoe UI",sans-serif;color:#b8efdf}
+.tools+pre{margin-top:0;border-radius:0 0 9px 9px}
+button{font:inherit;color:#eef7ff;background:transparent;border:1px solid #69829a;
+  cursor:pointer;border-radius:5px;padding:3px 10px}
+button:hover{background:#36526e}
+.table{overflow:auto;margin:1.2em 0;border:1px solid var(--line);border-radius:9px}
+table{border-spacing:0;width:100%;font-size:14.5px;line-height:1.65}
+th,td{padding:10px 14px;vertical-align:top;text-align:left;overflow-wrap:normal}
+td{border-top:1px solid var(--line)}
+th{background:#edf4f6}
+td code,th code{overflow-wrap:anywhere}
+tr.even{background:#fafcfd}
+@media(max-width:890px){
+  section:not([hidden]){display:block;padding:14px 16px 32px}
+  aside{position:static;max-height:none;margin-bottom:14px}
+  details{background:white;border:1px solid var(--line);border-radius:9px;padding:3px 6px}
+  .bar{padding:0 16px}
+}
+@media(max-width:540px){
+  :root{--top:56px}
+  body{font-size:15px}
+  .brand{font-size:18px;gap:6px}
+  .brand small{display:none}
+  .switch a{padding:4px 7px}
+  article{padding:19px 15px;border-radius:10px}
+  h2{font-size:21px}
+  th,td{padding:8px;min-width:110px}
+  pre{padding:12px}
+}
+@media print{
+  :root{--top:0}
+  body{font-size:10.5pt;background:white}
+  header,aside,.tools{display:none}
+  section:not([hidden]){display:block;padding:0}
+  article{border:0;padding:0}
+  .table,pre{overflow:visible}
+  table{font-size:9.5pt}
+  pre,pre code{white-space:pre-wrap;color:black;background:white;overflow-wrap:anywhere}
+  h1,h2,h3{break-after:avoid}
+  pre,tr{break-inside:avoid}
+}
+</style></head><body>
+<header><div class="bar">
+<a class="brand" href="#zh"><svg width="27" height="29" viewBox="0 0 28 30" aria-hidden="true">
+<path fill="#164a71" d="M1 22 14 15 27 22 14 29Z"/><path fill="#008779" d="M1 15 14 8 27 15 14 22Z"/>
+<path fill="#50d5b2" d="M1 8 14 1 27 8 14 15Z"/></svg>IrisTensor <small>v0.5.0</small></a>
+<div class="switch"><a href="#zh" lang="zh-CN">简体中文</a><a href="#en" lang="en">English</a></div>
+</div></header>
+<main><section id="zh" lang="zh-CN">
+    <aside><details open><summary>操作手册</summary><nav><a href="#zh-1-下载哪个文件">下载哪个文件</a><a href="#zh-2-安装到正确的-python-环境">安装到正确的 Python 环境</a><a href="#zh-3-验证核显是否真的在算">验证核显是否真的在算</a><a href="#zh-4-把已有-pytorch-程序接进来">把已有 PyTorch 程序接进来</a><a href="#zh-5-原生-vulkan-训练与自己的数据">原生 Vulkan 训练与自己的数据</a><a href="#zh-6-数值计算与迭代求解">数值计算与迭代求解</a><a href="#zh-7-运行-transformer-专项示例">运行 Transformer 专项示例</a><a href="#zh-8-测量速度并减少数据搬运">测量速度并减少数据搬运</a><a href="#zh-9-常用-api-速查">常用 API 速查</a><a href="#zh-10-按现象排查">按现象排查</a></nav></details></aside>
+    <article><h1 id="zh-iristensor-050-操作手册">IrisTensor 0.5.0 操作手册</h1>
+<p><a href="#en">English</a> · <a href="https://github.com/HaydenMing/IrisTensor/blob/main/README.zh-CN.md">项目首页</a> · <a href="https://github.com/HaydenMing/IrisTensor/archive/refs/heads/main.zip">下载带示例的源码 ZIP</a> · <a href="https://github.com/HaydenMing/IrisTensor/releases/download/v0.5.0/iristensor-0.5.0-py3-none-any.whl">单独下载 wheel</a></p>
+<p>如果你的电脑只有 Intel 核显，先让它算出一个能手算验证的小矩阵。确认显卡名称、计算结果和 Vulkan 调用记录都对，再把自己的程序接进来。</p>
+<p><strong>第一次使用建议读第 1 到 3 节。</strong> 只想试用现成的 PyTorch 程序，接着看第 4 节。想直接使用 Vulkan 做回归、分类或解方程，从第 5 节开始。第 9 节是接口速查，第 10 节按报错排查。</p>
+
+<h2 id="zh-1-下载哪个文件">1. 下载哪个文件</h2>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>你拿到的文件</th>
+<th>下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>第一次使用，尚未下载</td>
+<td>推荐<a href="https://github.com/HaydenMing/IrisTensor/archive/refs/heads/main.zip">下载 main 源码 ZIP</a>。全部解压，进入能看到 <code>pyproject.toml</code> 和 <code>examples</code> 的那层目录。双击 <code>START_HERE.html</code> 可离线阅读本手册</td>
+</tr>
+<tr class="even">
+<td><code>iristensor-0.5.0-py3-none-any.whl</code></td>
+<td>这是 Python 安装包。把它放进一个新文件夹，保持文件名不变，直接用 pip 安装，不用解压</td>
+</tr>
+<tr class="odd">
+<td>GitHub Release 下的 <code>Source code (zip)</code></td>
+<td>这是 v0.5.0 发布时的快照。解压后可以从源码安装。后补的手册和 <code>examples</code> 目录在上面的 main 源码 ZIP 里</td>
+</tr>
+<tr class="even">
+<td>只有 <code>train_transformer.py</code> 或 <code>train_transformer_epochs.py</code></td>
+<td>这是可选的性能测试脚本。先安装库，日常数值计算不需要这两个文件</td>
+</tr>
+</tbody>
+</table></div>
+<p>示例以 <strong>Windows、64 位 Python 3.10 或更高版本、支持 Vulkan 计算的 Intel 核显驱动</strong> 为前提，主要面向 Intel Iris Xe。着色器已预编译，无需安装 CUDA、Vulkan SDK 或 C++ 编译器。首次安装通常需要联网下载依赖。矩阵运算、原生回归、网格求解和内置分类演示都可以不装 PyTorch。</p>
+<h2 id="zh-2-安装到正确的-python-环境">2. 安装到正确的 Python 环境</h2>
+<h3 id="zh-打开终端">打开终端</h3>
+<p>用文件资源管理器打开上一步的文件夹。点击地址栏，输入 <code>powershell</code> 并回车。在新窗口中逐行运行下列命令。标为 <code>powershell</code> 的代码在终端执行，标为 <code>python</code> 的完整程序保存成 <code>.py</code> 文件再执行。不要把终端命令粘到带 <code>&gt;&gt;&gt;</code> 的 Python 交互窗口里。</p>
+<pre class="powershell"><code>Get-Location
+Get-ChildItem -Name
+python -c &quot;import sys, platform; print(sys.executable, sys.version.split()[0], platform.architecture()[0])&quot;</code></pre>
+<p>第一行显示当前位置。第二行应列出 <code>pyproject.toml</code> 或下载的 <code>.whl</code> 文件。第三行应显示 Python 路径、版本和 <code>64bit</code>。若 <code>python</code> 命令不可用但装了 Python 启动器，可用 <code>py -3</code> 代替下面创建环境时的 <code>python</code>。如果两个命令都找不到，先安装 64 位 Python 并重新打开终端。</p>
+<h3 id="zh-新项目和已有项目怎么选">新项目和已有项目怎么选</h3>
+<p><strong>新项目</strong>建议创建独立环境。在当前目录执行一次下面的命令即可。后文直接调用环境里的解释器，不需要激活环境，也不需要更改 PowerShell 执行策略。</p>
+<pre class="powershell"><code>python -m venv .venv</code></pre>
+<p><strong>已有 PyTorch 项目</strong>可以直接用原来的解释器安装。在原项目的环境中运行 <code>python -c "import sys; print(sys.executable)"</code> 确认路径。若使用已激活的环境，将下文所有 <code>.\.venv\Scripts\python.exe</code> 替换成 <code>python</code>。在 VS Code 里也要选同一个解释器，已有环境无需再建一次。</p>
+<h3 id="zh-只选一种安装方式">只选一种安装方式</h3>
+<p><strong>A · 解压的源码目录</strong>。确认当前目录有 <code>pyproject.toml</code>，最后的点代表当前文件夹。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip install .</code></pre>
+<p><strong>B · 已下载 wheel</strong>。在放有安装包的文件夹中运行。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip install .\iristensor-0.5.0-py3-none-any.whl</code></pre>
+<p><strong>C · 没下载文件，直接安装发布版</strong>。也可以让 pip 直接读取 GitHub 上的 wheel。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip install &quot;https://github.com/HaydenMing/IrisTensor/releases/download/v0.5.0/iristensor-0.5.0-py3-none-any.whl&quot;</code></pre>
+<p>安装结束后检查版本。<code>Version</code> 应为 <code>0.5.0</code>，<code>Location</code> 应属于准备使用的环境。pip 同时安装 NumPy 和 Python Vulkan 绑定，显卡驱动由操作系统提供。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip show iristensor</code></pre>
+<h2 id="zh-3-验证核显是否真的在算">3. 验证核显是否真的在算</h2>
+<h3 id="zh-不写代码先做三个检查">不写代码，先做三个检查</h3>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m iristensor list
+.\.venv\Scripts\python.exe -m iristensor check
+.\.venv\Scripts\python.exe -m iristensor demo</code></pre>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>命令</th>
+<th>应该看到什么</th>
+<th>能说明什么</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>list</code></td>
+<td>Intel 显卡名、<code>integrated</code>、<code>vendor=0x8086</code>、<code>compute=True</code></td>
+<td>驱动列出了具有计算队列的 Intel 核显。仅列出设备还不能证明计算成功</td>
+</tr>
+<tr class="even">
+<td><code>check</code></td>
+<td><code>Selected</code> 指向该核显，随后出现三行 <code>PASS</code></td>
+<td>已将矩阵乘法、交叉熵及梯度与 NumPy 参考值进行核对，并报告 Vulkan 调度次数</td>
+</tr>
+<tr class="odd">
+<td><code>demo</code></td>
+<td>每 10 步打印训练损失，第 60 步显示 <code>test accuracy</code>，最后显示 <code>Completed Vulkan dispatches</code></td>
+<td>已完成一个合成三分类任务，使用 384 个训练样本和 192 个独立测试样本</td>
+</tr>
+</tbody>
+</table></div>
+<p>如果选中设备显示 <code>cpu</code>，对应的是软件 Vulkan。请先按第 10 节检查设备选择。若 <code>check</code> 报错，先排查这一项，再开始长时间训练。</p>
+<h3 id="zh-第一个能自己核对的程序">第一个能自己核对的程序</h3>
+<p>下载了 main 源码便可在根目录直接运行 <a href="examples/first_vulkan.py">first_vulkan.py</a>。以下所有 <code>examples</code> 命令都以该目录为起点。只有 wheel 的读者可以下载 main 源码，把其中的 <code>examples</code> 文件夹复制到当前工作目录，无需重新安装。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\examples\first_vulkan.py</code></pre>
+<p>程序会检查设备、输出矩阵并核对本次新增的 Vulkan 矩阵乘法次数。也可以直接新建 <code>hello_iris.py</code>，保存以下完整代码。文件名请避开 <code>iristensor.py</code>、<code>torch.py</code>、<code>numpy.py</code> 和 <code>vulkan.py</code>，以免挡住同名库。</p>
+<pre class="python"><code>import iristensor as iris
+
+print(iris.device_name())
+a = iris.tensor([[1, 2], [3, 4]])
+b = iris.tensor([[5, 6], [7, 8]])
+before = iris.stats()[&quot;kernels&quot;].get(&quot;mm&quot;, 0)
+c = a @ b
+print(c.numpy())
+print(&quot;Vulkan matmuls:&quot;, iris.stats()[&quot;kernels&quot;].get(&quot;mm&quot;, 0) - before)</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\hello_iris.py</code></pre>
+<p>正确结果是 <code>[[19, 22], [43, 50]]</code>，左上角的 19 来自 <code>1×5 + 2×7</code>。NumPy 通常会显示小数点。设备名应对应 Intel 核显，新增次数应大于零。这个例子只验证路径，极小矩阵不适合测速。</p>
+<h2 id="zh-4-把已有-pytorch-程序接进来">4. 把已有 PyTorch 程序接进来</h2>
+<h3 id="zh-先检查兼容层">先检查兼容层</h3>
+<p>本节才需要 PyTorch。已有可用的 CPU 版可以保留。没有安装时先执行第一行，然后执行第二行。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip install &quot;torch&gt;=2.0&quot;
+.\.venv\Scripts\python.exe -m iristensor cuda-check</code></pre>
+<p>该检查用同一份初始模型各做一次 CPU 和兼容层训练，比较损失、梯度和 Adam 更新后的参数。成功时会出现 <code>PASS  .cuda() and Adam vs CPU</code> 和 <code>PASS  Vulkan matrix multiplies</code>。前向和反向都应有矩阵乘法记录。</p>
+<h3 id="zh-原程序已经直接使用-cuda">原程序已经直接使用 .cuda()</h3>
+<p>如果模型只用到兼容的操作，先在原程序开头加上一行 <code>import iristensor</code>，放在第一次设备选择或 <code>.cuda()</code> 调用之前。下面的完整示例可以另存为 <code>my_torch.py</code>。</p>
+<pre class="python"><code>import torch
+import iristensor
+
+layer = torch.nn.Linear(128, 32).cuda()
+x = torch.randn(64, 128).cuda()
+before = iristensor.stats()[&quot;kernels&quot;].get(&quot;mm&quot;, 0)
+loss = layer(x).square().mean()
+loss.backward()
+after = iristensor.stats()[&quot;kernels&quot;].get(&quot;mm&quot;, 0)
+print(iristensor.device_name(), &quot;Vulkan matmuls:&quot;, after - before)</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\my_torch.py</code></pre>
+<p>在没有原生 CUDA 且 <code>cuda-check</code> 成功的环境中，差值应大于零。示例只计算梯度。想看带参数更新的完整训练循环，运行 <a href="examples/torch_cuda.py">torch_cuda.py</a>。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\examples\torch_cuda.py</code></pre>
+<p>示例用两层全连接网络判断 512 张合成灰度图的上半部分是否更亮，做 20 次全批量更新。日志显示前向和反向各自新增的矩阵乘法次数。最后是同一批图像上的<strong>训练准确率</strong>，不能代替独立测试成绩。</p>
+<h3 id="zh-原程序根据-cuda-可用性自动选设备">原程序根据 CUDA 可用性自动选设备</h3>
+<p>在没有 NVIDIA 显卡的电脑上，<code>torch.cuda.is_available()</code> 通常仍为 <code>False</code>。如果原程序因此直接选择 CPU，导入库后也不会触发 <code>.cuda()</code>。可用下面的判断替换原来的设备选择代码，后续继续写 <code>model.to(device)</code> 和 <code>x.to(device)</code>。</p>
+<pre class="python"><code>import torch
+import iristensor as iris
+
+status = iris.cuda_compat_status()
+print(status)
+use_gpu = torch.cuda.is_available() or status[&quot;enabled&quot;]
+device = torch.device(&quot;cuda&quot; if use_gpu else &quot;cpu&quot;)</code></pre>
+<p><code>enabled</code> 表示当前进程是否安装了兼容层，<code>reason</code> 解释原因。原生 CUDA 可用时优先保留原生行为。如果希望在缺少核显时直接停止，请检查 <code>status</code> 和 <code>iris.device_info()</code>，不要把自动选出的 CPU 成绩当作核显结果。</p>
+<h3 id="zh-哪些操作能用核显">哪些操作能用核显</h3>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>常见写法</th>
+<th>0.5.0 的行为</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tensor.cuda()</code>、<code>model.cuda()</code>、<code>.to("cuda")</code></td>
+<td>兼容层支持 eager 模式下的显式请求，仅有逻辑设备 <code>cuda:0</code>。部分创建函数也支持 <code>device="cuda"</code></td>
+</tr>
+<tr class="even">
+<td><code>@</code>、<code>mm</code>、<code>matmul</code>、<code>bmm</code>、<code>addmm</code></td>
+<td>对通过兼容层的张量执行支持的矩阵乘法。矩阵输入须非空、稠密、FP32。普通 CPU 张量之间的乘法不会自动转到核显</td>
+</tr>
+<tr class="odd">
+<td>标准 <code>nn.Linear</code></td>
+<td>前向及反向矩阵乘法走 Vulkan。部分大型 <code>Sequential</code> 全连接网络可把隐藏层结果留在设备上</td>
+</tr>
+<tr class="even">
+<td>标准 <code>nn.Conv2d</code></td>
+<td>只支持 <code>groups=1</code>、零填充模式、整数或整数对形式的 padding。矩阵乘法走 Vulkan，展开和折叠仍使用 CPU</td>
+</tr>
+<tr class="odd">
+<td><code>x.device</code>、<code>x.is_cuda</code></td>
+<td>PyTorch 张量仍保存在 CPU，看到 <code>cpu</code> 和 <code>False</code> 可以是正常现象。用设备名和前后计数差判断矩阵计算位置</td>
+</tr>
+<tr class="even">
+<td>其他操作</td>
+<td>很多操作仍由 CPU 执行，也有不支持的调用会报错。不能直接运行任意 CUDA 扩展、CUDA 流、AMP 或多卡通信</td>
+</tr>
+</tbody>
+</table></div>
+<p>上面的分类示例中，交叉熵、ReLU 和 Adam 更新在 CPU 上。每层传输和同步也需要时间。如果你希望参数更新留在 Vulkan 缓冲区中，可以使用下一节的原生训练接口。</p>
+<h3 id="zh-只转换指定的层">只转换指定的层</h3>
+<p>自动兼容会改变当前 Python 进程中的部分 PyTorch 方法。只想改一个模型时，在新进程里用下面的方式显式转换。<code>convert</code> 原地修改标准层，不需要再调用 <code>.cuda()</code>。</p>
+<pre class="python"><code>import os
+os.environ[&quot;IRISTENSOR_CUDA_COMPAT&quot;] = &quot;0&quot;
+
+import torch
+import iristensor as iris
+
+model = torch.nn.Sequential(torch.nn.Linear(16, 8), torch.nn.ReLU())
+iris.convert(model)
+print(model(torch.randn(4, 16)).shape)</code></pre>
+<p>预期形状为 <code>torch.Size([4, 8])</code>。需要同时转换符合条件的卷积层时传入 <code>conv2d=True</code>。恢复自动重定向前的 PyTorch 入口可调用 <code>iris.disable_cuda_compat()</code>。显式转换的模型可用 <code>from iristensor.torch_bridge import restore</code> 后调用 <code>restore(model)</code>。在 Notebook 中切换模式时，重启内核再按新顺序导入最简单。</p>
+<p>在已有项目中，请把设备请求放在训练循环中。若使用多进程 <code>DataLoader</code>，让工作进程只负责准备 CPU 数据，主进程拿到每个批次之后再调用 <code>.cuda()</code>。</p>
+<h2 id="zh-5-原生-vulkan-训练与自己的数据">5. 原生 Vulkan 训练与自己的数据</h2>
+<h3 id="zh-先跑一个知道正确答案的回归问题">先跑一个知道正确答案的回归问题</h3>
+<p><a href="examples/native_regression.py">原生回归示例</a> 用 8 行训练数据和 4 行留出数据拟合 <code>y = 2x₁ − 3x₂ + 1</code>。无需 PyTorch。请在可写的项目根目录运行。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\examples\native_regression.py</code></pre>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>输出</th>
+<th>怎么看</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>training MSE before update</code></td>
+<td>当前步骤更新参数前的训练均方误差。脚本共更新 40 次</td>
+</tr>
+<tr class="even">
+<td><code>Validation MSE</code></td>
+<td>更新完成后在另外 4 行数据上的误差，越小越好</td>
+</tr>
+<tr class="odd">
+<td><code>Weights</code> 和 <code>Bias</code></td>
+<td>根据方程，权重应接近 <code>[2, -3]</code>，偏置应接近 <code>1</code></td>
+</tr>
+<tr class="even">
+<td><code>Saved</code></td>
+<td>本次新建的 <code>iris_vk_regression_…\weights.npz</code> 的完整路径。每次运行都会生成新目录</td>
+</tr>
+<tr class="odd">
+<td><code>Reloaded model prediction for [3, 1]</code></td>
+<td>重载后应接近 <code>4</code>，因为 <code>2×3 − 3×1 + 1 = 4</code>。程序还会核对重载前后的结果是否一致</td>
+</tr>
+</tbody>
+</table></div>
+<p>以上是数学预期，具体误差会受浮点运算影响。这里的数字很小，便于学习和核对流程。测试吞吐量请用第 8 节。</p>
+<h3 id="zh-看懂一次更新">看懂一次更新</h3>
+<p>在回归脚本里，<code>x</code> 的形状是 <code>(样本数, 2)</code>，<code>y</code> 是 <code>(样本数, 1)</code>。<code>iris.nn.Linear(2, 1)</code> 对每一行做一次线性变换，预测一个数。</p>
+<ol type="1">
+<li><code>optimizer.zero_grad()</code> 清除旧梯度，避免和新一轮的梯度累加。</li>
+<li><code>prediction = model(x)</code> 计算当前预测值。</li>
+<li><code>loss = iris.mse_loss(prediction, y)</code> 把所有预测误差的平方求平均。</li>
+<li><code>loss.backward()</code> 计算权重和偏置的梯度。</li>
+<li><code>optimizer.step()</code> 根据梯度更新参数。一轮前向计算产生的图默认只反向使用一次，下一轮重新调用模型。</li>
+</ol>
+<p><code>with iris.batch():</code> 可以合并一批 Vulkan 命令。进入下一个训练步骤前无需把预测值变成 NumPy 数组。<code>.numpy()</code>、<code>.item()</code> 和 <code>iris.stats()</code> 都会等待相关计算完成，通常只在记录日志、验证或保存时使用。</p>
+<h3 id="zh-换成自己的-csv">换成自己的 CSV</h3>
+<p>先复制一份 <code>examples\native_regression.py</code> 作为 <code>my_regression.py</code>，放在项目根目录。准备 <code>train.csv</code> 和 <code>valid.csv</code> 两个文件放在同一目录。每行两个输入特征加一个目标值，逗号分隔，第一行是列名。先用下面的数据验证文件格式。</p>
+<p><code>train.csv</code></p>
+<pre class="csv"><code>x1,x2,y
+-1,-1,2
+-1,1,-4
+1,-1,6
+1,1,0
+-1,0,-1
+1,0,3
+0,-1,4
+0,1,-2</code></pre>
+<p><code>valid.csv</code></p>
+<pre class="csv"><code>x1,x2,y
+0,0,1
+2,1,2
+-1,2,-7
+0.5,0.5,0.5</code></pre>
+<p>在 <code>main()</code> 中，把原来的 <code>x, y = dataset([...])</code> 和 <code>x_val, y_val = dataset([...])</code> 两段连同原始数据替换成以下代码，保持和 <code>model = ...</code> 同一级缩进。原脚本已导入 NumPy。</p>
+<pre class="python"><code>    x, y = dataset(np.loadtxt(&quot;train.csv&quot;, delimiter=&quot;,&quot;, skiprows=1, ndmin=2))
+    x_val, y_val = dataset(np.loadtxt(&quot;valid.csv&quot;, delimiter=&quot;,&quot;, skiprows=1, ndmin=2))</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\my_regression.py</code></pre>
+<p>换成真实数据时，留出没有参与训练的样本做验证。请先处理空单元格、非数值列和无穷值。若特征量级差异很大，先用训练集的均值和标准差做标准化，验证和预测沿用相同参数，标准差为零的列要单独处理。损失变大或出现 <code>NaN</code> 时，先检查数据并尝试把示例中的学习率从 <code>0.2</code> 降到 <code>0.01</code>。</p>
+<p><strong>有更多特征时</strong>，把 <code>dataset</code> 函数中两处列切片改为 <code>table[:, :-1]</code> 和 <code>table[:, -1:]</code>。创建模型和重载模型时，都将 <code>iris.nn.Linear(2, 1)</code> 改成 <code>iris.nn.Linear(x.shape[1], 1)</code>。同时把 <code>query</code> 换成同样列数的一行，并修改最后的输出标签。若用了标准化，还要保存预处理参数供以后预测使用。</p>
+<h3 id="zh-只加载权重做预测">只加载权重做预测</h3>
+<p>把下面的程序保存为 <code>predict.py</code>。它读取上面示例产生的两特征模型。若使用自己的模型，先建立与训练时完全相同的网络结构。</p>
+<pre class="python"><code>import sys
+import numpy as np
+import iristensor as iris
+
+model = iris.nn.Linear(2, 1)
+with np.load(sys.argv[1], allow_pickle=False) as state:
+    model.load_state_dict(state)
+with iris.no_grad():
+    print(model(iris.tensor([[3, 1], [0, 0]])).numpy())</code></pre>
+<p>下面的 PowerShell 命令选择当前目录最近生成的一组回归权重。若训练过不同结构的模型，也可以把最后的 <code>$weights</code> 换成需要的文件路径并用引号括起来。</p>
+<pre class="powershell"><code>$run = Get-ChildItem -Directory -Filter &#39;iris_vk_regression_*&#39; | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$weights = Join-Path $run.FullName &#39;weights.npz&#39;
+.\.venv\Scripts\python.exe .\predict.py $weights</code></pre>
+<p>对原始示例，应分别接近 <code>4</code> 和 <code>1</code>。<code>state_dict()</code> 只导出模型参数。重新加载后可以预测或创建新的优化器继续训练，不能恢复上次的动量和步数。</p>
+<h3 id="zh-如果目标是分类">如果目标是分类</h3>
+<p>假设每个样本有两个特征，标签为 <code>0</code>、<code>1</code>、<code>2</code> 三类，最后一层输出就要改成 3 列。以下是完整的小型训练循环，保存为 <code>classify.py</code>。它演示接口和输出格式，6 行数据只用于教学。</p>
+<pre class="python"><code>import iristensor as iris
+
+iris.manual_seed(42)
+x = iris.tensor([[-2, 0], [-1, 0], [1, 0], [2, 0], [0, 1], [0, 2]])
+labels = iris.tensor([0, 0, 1, 1, 2, 2])
+model = iris.nn.Sequential(
+    iris.nn.Linear(2, 16), iris.nn.ReLU(), iris.nn.Linear(16, 3)
+)
+opt = iris.optim.Adam(model.parameters(), lr=0.02)
+for step in range(50):
+    opt.zero_grad()
+    loss = iris.cross_entropy(model(x), labels)
+    loss.backward()
+    opt.step()
+
+with iris.no_grad():
+    scores = model(iris.tensor([[-1.5, 0], [1.5, 0], [0, 1.5]]))
+    print(scores.numpy().argmax(axis=1))</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\classify.py</code></pre>
+<p>输出的三个整数依次对应三个新样本的预测类别。<code>cross_entropy</code> 接收原始得分，每行一个从零开始的整数类别编号。训练前无需自己做 softmax，也不需要把标签展开成独热向量。</p>
+<h2 id="zh-6-数值计算与迭代求解">6. 数值计算与迭代求解</h2>
+<h3 id="zh-矩阵广播和梯度">矩阵、广播和梯度</h3>
+<p><code>*</code> 是逐元素乘法，<code>@</code> 是二维矩阵乘法。下面把每列减去本列平均数，再计算各行之间的内积。保存为 <code>matrix.py</code>。</p>
+<pre class="python"><code>import iristensor as iris
+
+x = iris.tensor([[1, 2], [3, 4], [5, 6]], requires_grad=True)
+with iris.batch():
+    z = x - x.mean(axis=0)
+    gram = iris.matmul(z, z, trans_b=True)
+    loss = (z ** 2).mean()
+    loss.backward()
+print(gram.numpy())
+print(x.grad.numpy())</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\matrix.py</code></pre>
+<p><code>x.mean(axis=0)</code> 保留形状 <code>(1, 2)</code>，减法会把它广播到三行。居中后首行为 <code>[-2, -2]</code>，最后一行为 <code>[2, 2]</code>，所以内积矩阵的左上角应为 <code>8</code>，右上角应为 <code>-8</code>。最后一行输出的是标量损失对原始输入的梯度。</p>
+<h3 id="zh-jacobi-迭代">Jacobi 迭代</h3>
+<p><a href="examples/solve_grid.py">solve_grid.py</a> 在 512×512 网格上解 262,144 个联立方程。每个格点满足 <code>5x[i,j] − 上 − 下 − 左 − 右 = 1</code>，网格外取零。初值全零，执行 64 步。整个过程无需显式构造稠密系数矩阵。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\examples\solve_grid.py</code></pre>
+<p><code>Iterations</code> 是 Vulkan 提交及等待迭代完成的时间。<code>full call</code> 还包括函数内的输入准备、缓冲区和结果读回。示例随后在 CPU 上用 NumPy 独立计算最大绝对残差，检查它是否小于等于 <code>1e-4</code>。残差检查不计入这两个时间。</p>
+<p>调用 <code>iris.jacobi2d(rhs, steps=64, diagonal=5.0)</code> 时，<code>rhs</code> 是非空二维数组，返回同形状的 FP32 NumPy 数组。指定 <code>profile=True</code> 后返回 <code>(解数组, 迭代秒数)</code>。要求 <code>steps &gt;= 1</code> 且 <code>4 &lt; diagonal &lt;= 1e37</code>。只适用于上述二维五点格式。换右端项、网格或对角系数后，请重新检查残差，固定步数无法保证任意问题都收敛到同一精度。</p>
+<h2 id="zh-7-运行-transformer-专项示例">7. 运行 Transformer 专项示例</h2>
+<p>这两个脚本直接调用固定结构的 Vulkan 训练程序，会在进程内关闭 PyTorch 兼容层。先用小规模命令检查流程。只装了 wheel 时，请从 <a href="https://github.com/HaydenMing/IrisTensor/releases/tag/v0.5.0">v0.5.0 下载页</a>另行下载相应脚本，放在当前目录。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\train_transformer.py --steps 10 --log-every 2</code></pre>
+<p>多轮对照要先安装 PyTorch。下例会先让 CPU 跑完两轮，再让核显从相同初值和数据开始跑两轮。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\train_transformer_epochs.py --compare --epochs 2 --steps-per-epoch 10</code></pre>
+<p>若改为 <code>--epochs 200 --steps-per-epoch 500</code>，每端会执行 100,000 次参数更新。请预留足够时间和存储空间。训练脚本使用合成的重复序列，验证准确率反映这项任务上的表现。详见<a href="https://github.com/HaydenMing/IrisTensor/blob/main/docs/transformer.zh-CN.md">参数、输出文件和计时说明</a>。</p>
+<h2 id="zh-8-测量速度并减少数据搬运">8. 测量速度并减少数据搬运</h2>
+<h3 id="zh-先测矩阵乘法">先测矩阵乘法</h3>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m iristensor bench --size 1024 --repeats 5</code></pre>
+<p>这条命令先把 Vulkan 结果和 NumPy 结果对照，再对三种方式各预热一次，报告五次测量的中位数。<code>--size</code> 是方阵边长，范围 1 到 4096。<code>--repeats</code> 是测量次数，范围 1 到 100。</p>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>结果行</th>
+<th>包含的工作</th>
+<th>适合比较的场景</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NumPy CPU</code></td>
+<td>CPU 上的 NumPy 矩阵乘法</td>
+<td>本机 CPU 参考值，受 BLAS 库和线程数影响</td>
+</tr>
+<tr class="even">
+<td><code>Vulkan, inputs already on device</code></td>
+<td>已有 Vulkan 输入，乘法后等待完成，结果留在核显缓冲区</td>
+<td>反复使用同一组数据，输出还要参与后续计算</td>
+</tr>
+<tr class="odd">
+<td><code>Vulkan, with uploads and readback</code></td>
+<td>从 NumPy 准备输入、计算、等待、取回 NumPy 结果</td>
+<td>一次性提速某个 NumPy 操作，或需要立即读取结果</td>
+</tr>
+</tbody>
+</table></div>
+<p>加速比等于 CPU 耗时除以同等工作的 Vulkan 耗时。仅作算例，若三行分别为 12、4、15 毫秒，则输入常驻时为 3 倍，含传输时只有 0.8 倍。若你的工作需要立即读回，就应使用后一个数字。这三个数是计算示例，不是硬件实测值。</p>
+<h3 id="zh-测自己的程序">测自己的程序</h3>
+<ul>
+<li>先确认输入规模、初值、精度和结果相当。训练任务还要检查损失和验证指标。每组运行前做预热，重复测量，在相同电源模式下比较。</li>
+<li>上传可复用的数据一次。把不需要立刻查看的中间量留在 Vulkan 缓冲区中。少在循环内调用 <code>.numpy()</code>、<code>.item()</code>、<code>stats()</code> 或逐步打印。</li>
+<li>用 <code>time.perf_counter()</code> 测一段原生计算时，在开始计时前和结束计时前各调用一次 <code>iris.synchronize()</code>。如需衡量整个程序，把数据准备和读回也计入，并说明是否包含首次选型。</li>
+<li><code>python -m iristensor tune --quick</code> 只校准四个小规模矩阵配置。完整 <code>tune</code> 会测试更多形状。训练脚本的 <code>--tune</code> 是另一套针对固定网络的选型选项。</li>
+</ul>
+<h3 id="zh-为什么有核显仍然可能比较慢">为什么有核显仍然可能比较慢</h3>
+<p>矩阵很小、批次太小或数据频繁往返时，提交命令和等待的开销可能超过并行计算省下的时间。核显与 CPU 共享系统内存，仍然需要管理缓冲区和同步。<code>iris.stats()["uploaded_bytes"]</code> 和 <code>downloaded_bytes</code> 统计当前进程中库显式记录的复制量，无法覆盖驱动内部全部流量。观察一次操作的开销时，用操作后与操作前的差值。</p>
+<h2 id="zh-9-常用-api-速查">9. 常用 API 速查</h2>
+<p>下表约定使用 <code>import iristensor as iris</code>。原生 <code>iris.Tensor</code> 与 <code>torch.Tensor</code> 是不同类型。需要在二者之间转换时，可以用 <code>iris.tensor(t.detach().cpu().numpy())</code> 和 <code>torch.from_numpy(x.numpy())</code> 复制数据。这样的转换会切断原有梯度链。需要 PyTorch 反向传播时，请用第 4 节介绍的兼容层。</p>
+<h3 id="zh-张量和模型">张量和模型</h3>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>调用</th>
+<th>输入、结果和限制</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>iris.tensor(data, requires_grad=False)</code></td>
+<td>非空实数标量、向量或二维矩阵，转换为 FP32。输入标量按单元素缓冲区保存</td>
+</tr>
+<tr class="even">
+<td><code>iris.manual_seed(42)</code>、<code>iris.randn(32, 8)</code>、<code>iris.zeros(32, 8)</code>、<code>iris.ones(32, 8)</code></td>
+<td>设置原生随机生成器种子或创建张量。初始数据由主机准备</td>
+</tr>
+<tr class="odd">
+<td><code>x.shape</code>、<code>x.numel()</code></td>
+<td>返回形状与元素个数</td>
+</tr>
+<tr class="even">
+<td><code>a + b</code>、<code>a - b</code>、<code>a * b</code>、<code>a / b</code>、<code>x ** 2</code></td>
+<td>逐元素运算，允许兼容的广播。幂运算只实现平方</td>
+</tr>
+<tr class="odd">
+<td><code>a @ b</code>、<code>iris.matmul(a, b, trans_b=True)</code></td>
+<td>前者要求 <code>(M,K) @ (K,N)</code>，后者接收 <code>(M,K)</code> 和 <code>(N,K)</code>，输出都是 <code>(M,N)</code></td>
+</tr>
+<tr class="even">
+<td><code>x.sum()</code>、<code>x.mean(axis=1)</code></td>
+<td>不指定轴时归约全部元素，矩阵按轴 0 或 1 归约时保留该维度，长度变为 1</td>
+</tr>
+<tr class="odd">
+<td><code>loss.backward()</code>、<code>x.grad</code>、<code>x.zero_grad()</code></td>
+<td>标量损失可直接反向传播。非标量要传入同形梯度。叶张量上的梯度会累计</td>
+</tr>
+<tr class="even">
+<td><code>iris.no_grad()</code>、<code>x.detach()</code></td>
+<td>前者用于不记录梯度的上下文，后者返回共享当前缓冲区的无梯度张量</td>
+</tr>
+<tr class="odd">
+<td><code>iris.nn.Linear(in_features, out_features)</code></td>
+<td>输入 <code>(N, in_features)</code>，输出 <code>(N, out_features)</code>。默认包含偏置</td>
+</tr>
+<tr class="even">
+<td><code>iris.nn.Sequential(...)</code></td>
+<td>顺序组合层。常用激活层有 <code>ReLU()</code>、<code>Tanh()</code>、<code>Sigmoid()</code></td>
+</tr>
+<tr class="odd">
+<td><code>iris.mse_loss(pred, target)</code>、<code>iris.cross_entropy(logits, labels)</code></td>
+<td>回归要求同形状。分类得分形状 <code>(N,C)</code>，标签形状 <code>(N,)</code> 或 <code>(N,1)</code>，取值从 0 到 C−1</td>
+</tr>
+<tr class="even">
+<td><code>iris.optim.SGD(params, lr=0.01)</code>、<code>iris.optim.Adam(params, lr=0.001)</code></td>
+<td>传入 <code>model.parameters()</code>。SGD 可用 <code>momentum</code>，两者均支持 <code>weight_decay</code></td>
+</tr>
+<tr class="odd">
+<td><code>model.state_dict()</code>、<code>model.load_state_dict(state)</code></td>
+<td>导出按名称索引的 NumPy 数组，或原地恢复。参数名称和形状均须一致</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zh-设备与执行">设备与执行</h3>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>调用</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>iris.list_devices()</code>、<code>iris.is_available()</code></td>
+<td>枚举设备，或检查当前选择的 Vulkan 设备能否初始化</td>
+</tr>
+<tr class="even">
+<td><code>iris.device_info()</code>、<code>iris.device_name()</code></td>
+<td>查看当前设备、类型、厂商号、驱动信息和 <code>max_buffer_bytes</code> 等。单缓冲区上限不等于可用总内存</td>
+</tr>
+<tr class="odd">
+<td><code>iris.batch()</code>、<code>iris.synchronize()</code></td>
+<td>合并命令或等待完成。退出最外层 <code>batch</code> 时会等待，读回数据也会提前触发同步</td>
+</tr>
+<tr class="even">
+<td><code>iris.stats()</code></td>
+<td>返回累计 <code>kernels</code>、<code>dispatches</code>、<code>submits</code>、复制字节数、<code>allocated_bytes</code> 和 <code>cached_bytes</code> 等</td>
+</tr>
+<tr class="odd">
+<td><code>iris.empty_cache()</code></td>
+<td>归还未被使用的缓存缓冲区。仍由张量持有的内存不会释放</td>
+</tr>
+<tr class="even">
+<td><code>iris.tune(quick=True)</code>、<code>iris.tuning_info()</code></td>
+<td>执行矩阵内核校准，或查看当前进程内已选择的内核及可用的时间记录</td>
+</tr>
+<tr class="odd">
+<td><code>iris.cuda_compat_status()</code>、<code>iris.enable_cuda_compat()</code>、<code>iris.disable_cuda_compat()</code></td>
+<td>查询、尝试启用或关闭 PyTorch 兼容。启用后仍需显式请求设备</td>
+</tr>
+<tr class="even">
+<td><code>iris.convert(model, conv2d=False)</code></td>
+<td>原地转换标准全连接层，可选转换部分卷积层。不会遍历替换任意自定义计算</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="zh-10-按现象排查">10. 按现象排查</h2>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>现象</th>
+<th>先做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>No module named iristensor</code></td>
+<td>在报错的解释器下运行 <code>-m pip show iristensor</code>。检查 IDE 的解释器和安装时是否一致。源码根目录能导入，并不代表其他目录也已安装</td>
+</tr>
+<tr class="even">
+<td><code>can't open file</code>、找不到 <code>examples</code></td>
+<td>查看 <code>Get-Location</code> 和 <code>Get-ChildItem -Name</code>。wheel 不含示例目录，发布时的源码快照也没有后来补充的示例。请使用 main 源码 ZIP</td>
+</tr>
+<tr class="odd">
+<td><code>No module named torch</code></td>
+<td>仅第 4 节和 CPU 对照需要 PyTorch。在同一环境中安装，重启 Python 进程</td>
+</tr>
+<tr class="even">
+<td>Vulkan 加载器缺失或找不到核显</td>
+<td>运行 <code>list</code>。检查显卡驱动是否提供 Vulkan，设备是否有 <code>compute=True</code>。安装 Python 绑定本身不会安装显卡驱动</td>
+</tr>
+<tr class="odd">
+<td>出现 <code>Torch not compiled with CUDA enabled</code></td>
+<td>在第一次调用 <code>.cuda()</code> 前导入 IrisTensor，检查 <code>cuda_compat_status()</code>。若调用的是原生 CUDA 扩展、流等专用接口，兼容层无法处理</td>
+</tr>
+<tr class="even">
+<td>计数为零</td>
+<td>先跑 <code>cuda-check</code>，确认实际进入了支持的运算。检查自动设备判断、模型和输入是否都按预期接入。只移动张量不会增加矩阵乘法次数</td>
+</tr>
+<tr class="odd">
+<td>报输入类型或形状错误</td>
+<td>核对 FP32、空张量、矩阵内维、回归目标列数。PyTorch 的分类标签保持 <code>torch.long</code>。原生接口的输入维度最多为二</td>
+</tr>
+<tr class="even">
+<td>内存不足或单缓冲区超限</td>
+<td>缩小批量、矩阵或序列长度，避免长期保留计算图。显式删除已不用的引用后再考虑 <code>iris.empty_cache()</code></td>
+</tr>
+<tr class="odd">
+<td>初次运行较慢</td>
+<td>可能在初始化设备和选择计算内核。先跑小例子，再分别测首次启动和稳定运行。固定网络的驱动问题可尝试 <code>--no-replay --tune off</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zh-单独指定设备或恢复默认值">单独指定设备或恢复默认值</h3>
+<p>通常无需手动选择。若有多块显卡，先看 <code>list</code> 的实际编号。例如，仅当编号 1 是目标 Intel 核显时，才在新 PowerShell 窗口中运行下面两行。设备编号与兼容层的逻辑名称 <code>cuda:0</code> 是两套编号。</p>
+<pre class="powershell"><code>$env:IRISTENSOR_DEVICE = &quot;1&quot;
+.\.venv\Scripts\python.exe -m iristensor check</code></pre>
+<p>下面只清除当前 PowerShell 会话里的临时设置。请在新的 Python 进程中重新检查设备及兼容状态。</p>
+<pre class="powershell"><code>Remove-Item Env:IRISTENSOR_DEVICE -ErrorAction SilentlyContinue
+Remove-Item Env:IRISTENSOR_CUDA_COMPAT -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe -m iristensor check --debug</code></pre>
+<h3 id="zh-收集诊断信息和卸载">收集诊断信息和卸载</h3>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m iristensor --help
+.\.venv\Scripts\python.exe -m pip show iristensor numpy vulkan
+.\.venv\Scripts\python.exe -m iristensor list
+.\.venv\Scripts\python.exe -m iristensor check --debug</code></pre>
+<p>反馈问题时请附上触发错误的最小代码、完整命令、显卡与驱动版本、Python 版本、实际输出和预期输出。涉及 PyTorch 时附上 PyTorch 版本及 <code>cuda-check --debug</code> 的输出。公开日志前请移除个人路径和私有数据。</p>
+<p>只想取消 PyTorch 重定向，按第 4 节关闭即可。确实要从当前环境卸载时，运行下面的命令。它不会删除自己保存的模型和数据。从源码目录仍可能导入本地副本，验证卸载时请切换到其他目录。</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip uninstall iristensor</code></pre>
+</article></section>
+<section id="en" lang="en">
+    <aside><details open><summary>User guide</summary><nav><a href="#en-1-choose-a-download">Choose a download</a><a href="#en-2-install-into-the-right-python-environment">Install into the right Python environment</a><a href="#en-3-verify-that-the-integrated-gpu-is-doing-the-work">Verify that the integrated GPU is doing the work</a><a href="#en-4-use-iristensor-with-an-existing-pytorch-program">Use IrisTensor with an existing PyTorch program</a><a href="#en-5-train-on-vulkan-with-your-own-data">Train on Vulkan with your own data</a><a href="#en-6-numerical-computing-and-iterative-solvers">Numerical computing and iterative solvers</a><a href="#en-7-run-the-transformer-examples">Run the Transformer examples</a><a href="#en-8-measure-performance-and-reduce-data-transfers">Measure performance and reduce data transfers</a><a href="#en-9-api-quick-reference">API quick reference</a><a href="#en-10-troubleshooting">Troubleshooting</a></nav></details></aside>
+    <article><h1 id="en-iristensor-050-user-guide">IrisTensor 0.5.0 user guide</h1>
+<p><a href="#zh">简体中文</a> · <a href="https://github.com/HaydenMing/IrisTensor/blob/main/README.md">Project home</a> · <a href="https://github.com/HaydenMing/IrisTensor/archive/refs/heads/main.zip">Download the source ZIP with examples</a> · <a href="https://github.com/HaydenMing/IrisTensor/releases/download/v0.5.0/iristensor-0.5.0-py3-none-any.whl">Download just the wheel</a></p>
+<p>If your PC has only Intel integrated graphics, start with a small matrix multiplication you can check by hand. Before you connect your own program, verify the GPU name, the result and the number of Vulkan operations.</p>
+<p><strong>Start with sections 1–3 if you're new to IrisTensor.</strong> Continue to section 4 to try an existing PyTorch program. For regression, classification or equation solving directly on Vulkan, start with section 5. Section 9 is the API quick reference. Section 10 covers common errors.</p>
+
+<h2 id="en-1-choose-a-download">1. Choose a download</h2>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>What you have</th>
+<th>What to do next</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Nothing yet</td>
+<td>We recommend the <a href="https://github.com/HaydenMing/IrisTensor/archive/refs/heads/main.zip">main branch source ZIP</a>. Extract the entire archive and open the folder containing <code>pyproject.toml</code> and <code>examples</code>. Double-click <code>START_HERE.html</code> to read this guide offline.</td>
+</tr>
+<tr class="even">
+<td><code>iristensor-0.5.0-py3-none-any.whl</code></td>
+<td>This is the Python installation package. Put it in a new folder, keep the original filename and install it directly with pip. Leave the wheel intact.</td>
+</tr>
+<tr class="odd">
+<td><code>Source code (zip)</code> from the GitHub release</td>
+<td>This is a snapshot of v0.5.0 at release. Extract it to install from source. The main branch ZIP above also includes the guide and <code>examples</code> folder added after release.</td>
+</tr>
+<tr class="even">
+<td>Only <code>train_transformer.py</code> or <code>train_transformer_epochs.py</code></td>
+<td>These are optional benchmarking scripts. Install the library first. You can skip both scripts for everyday numerical work.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The examples assume <strong>Windows, 64-bit Python 3.10 or later and an Intel integrated graphics driver with Vulkan compute support</strong>. They primarily target Intel Iris Xe. The shaders come precompiled, so you can skip CUDA, the Vulkan SDK and a C++ compiler. The first installation usually needs internet access to download dependencies. Matrix operations, native regression, the grid solver and the built-in classification demo all work without PyTorch.</p>
+<h2 id="en-2-install-into-the-right-python-environment">2. Install into the right Python environment</h2>
+<h3 id="en-open-a-terminal">Open a terminal</h3>
+<p>In File Explorer, open the folder from section 1. Click the address bar, type <code>powershell</code> and press Enter. Run the following commands one line at a time in the new window. Run blocks marked <code>powershell</code> in the terminal. Save complete programs marked <code>python</code> as <code>.py</code> files before running them. If you see a <code>&gt;&gt;&gt;</code> prompt, you're in the Python interpreter. Switch back to PowerShell for terminal commands.</p>
+<pre class="powershell"><code>Get-Location
+Get-ChildItem -Name
+python -c &quot;import sys, platform; print(sys.executable, sys.version.split()[0], platform.architecture()[0])&quot;</code></pre>
+<p>The first command shows your current folder. The second should list <code>pyproject.toml</code> or the downloaded <code>.whl</code> file. The third should show your Python path, version and <code>64bit</code>. If the <code>python</code> command is unavailable and you have the Python launcher, use <code>py -3</code> in place of <code>python</code> when creating the environment below. If neither command works, install 64-bit Python and reopen the terminal.</p>
+<h3 id="en-choose-an-environment-for-a-new-or-existing-project">Choose an environment for a new or existing project</h3>
+<p><strong>For a new project</strong>, we recommend a separate virtual environment. Run this command once in the current folder. The rest of the guide calls the environment's interpreter directly, so you can skip activation and leave the PowerShell execution policy unchanged.</p>
+<pre class="powershell"><code>python -m venv .venv</code></pre>
+<p><strong>For an existing PyTorch project</strong>, you can install IrisTensor with the interpreter you already use. Run <code>python -c "import sys; print(sys.executable)"</code> in your project's environment to confirm the path. If the environment is active, replace every occurrence of <code>.\.venv\Scripts\python.exe</code> below with <code>python</code>. Select the same interpreter in VS Code. You can reuse your existing environment.</p>
+<h3 id="en-choose-one-installation-method">Choose one installation method</h3>
+<p><strong>A · Install from the extracted source folder</strong>. Check that the current folder contains <code>pyproject.toml</code>. The final dot tells pip to use the current folder.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip install .</code></pre>
+<p><strong>B · Install a downloaded wheel</strong>. Run this command in the folder containing the wheel.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip install .\iristensor-0.5.0-py3-none-any.whl</code></pre>
+<p><strong>C · Install the release directly</strong>. If you haven't downloaded any files, pip can fetch the wheel from GitHub.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip install &quot;https://github.com/HaydenMing/IrisTensor/releases/download/v0.5.0/iristensor-0.5.0-py3-none-any.whl&quot;</code></pre>
+<p>After installation, check that <code>Version</code> is <code>0.5.0</code> and that <code>Location</code> points to the environment you intend to use. Pip installs NumPy and the Python Vulkan bindings. The graphics driver comes from your operating system.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip show iristensor</code></pre>
+<h2 id="en-3-verify-that-the-integrated-gpu-is-doing-the-work">3. Verify that the integrated GPU is doing the work</h2>
+<h3 id="en-run-three-checks-before-writing-code">Run three checks before writing code</h3>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m iristensor list
+.\.venv\Scripts\python.exe -m iristensor check
+.\.venv\Scripts\python.exe -m iristensor demo</code></pre>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>Command</th>
+<th>What to look for</th>
+<th>What it tells you</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>list</code></td>
+<td>An Intel GPU name, <code>integrated</code>, <code>vendor=0x8086</code> and <code>compute=True</code></td>
+<td>The driver reports an Intel integrated GPU with a compute queue. Run <code>check</code> to verify that computations succeed.</td>
+</tr>
+<tr class="even">
+<td><code>check</code></td>
+<td><code>Selected</code> names the integrated GPU, followed by three <code>PASS</code> lines</td>
+<td>The check compares matrix multiplication, cross-entropy and their gradients with NumPy reference values and reports the Vulkan dispatch count.</td>
+</tr>
+<tr class="odd">
+<td><code>demo</code></td>
+<td>Training loss every 10 steps, <code>test accuracy</code> at step 60 and a final <code>Completed Vulkan dispatches</code> line</td>
+<td>The demo has completed a synthetic three-class classification task using 384 training samples and 192 separate test samples.</td>
+</tr>
+</tbody>
+</table></div>
+<p>If the selected device type is <code>cpu</code>, you're using a software Vulkan driver. Check the device selection in section 10. Resolve any errors from <code>check</code> before starting a long training run.</p>
+<h3 id="en-your-first-program-with-a-result-you-can-verify-by-hand">Your first program with a result you can verify by hand</h3>
+<p>If you downloaded the main branch source, run <a href="examples/first_vulkan.py">first_vulkan.py</a> from the project root. All <code>examples</code> commands below assume you start in that folder. If you installed from the wheel alone, download the main branch ZIP and copy its <code>examples</code> folder into your current working directory. You can keep your existing installation.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\examples\first_vulkan.py</code></pre>
+<p>The program checks the device, prints the matrix and verifies how many Vulkan matrix multiplications it performed. You can also save this complete example as <code>hello_iris.py</code>. Avoid naming your file <code>iristensor.py</code>, <code>torch.py</code>, <code>numpy.py</code> or <code>vulkan.py</code>, since Python may then import your file in place of the library.</p>
+<pre class="python"><code>import iristensor as iris
+
+print(iris.device_name())
+a = iris.tensor([[1, 2], [3, 4]])
+b = iris.tensor([[5, 6], [7, 8]])
+before = iris.stats()[&quot;kernels&quot;].get(&quot;mm&quot;, 0)
+c = a @ b
+print(c.numpy())
+print(&quot;Vulkan matmuls:&quot;, iris.stats()[&quot;kernels&quot;].get(&quot;mm&quot;, 0) - before)</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\hello_iris.py</code></pre>
+<p>The expected result is <code>[[19, 22], [43, 50]]</code>. The top-left entry, 19, comes from <code>1×5 + 2×7</code>. NumPy usually displays the values with decimal points. Check that the device name matches your Intel integrated GPU and that the matrix multiplication count increased. This example verifies the execution path. The matrices are too small for a meaningful speed test.</p>
+<h2 id="en-4-use-iristensor-with-an-existing-pytorch-program">4. Use IrisTensor with an existing PyTorch program</h2>
+<h3 id="en-check-the-compatibility-layer-first">Check the compatibility layer first</h3>
+<p>This is the first section that requires PyTorch. If you already have a working CPU build, keep it and run the second command. Otherwise, run both commands in order.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip install &quot;torch&gt;=2.0&quot;
+.\.venv\Scripts\python.exe -m iristensor cuda-check</code></pre>
+<p>The check starts from the same model weights and runs one training step on the CPU and one through the compatibility layer. It compares the losses, gradients and parameters after the Adam update. Look for <code>PASS  .cuda() and Adam vs CPU</code> and <code>PASS  Vulkan matrix multiplies</code>. Both the forward and backward passes should report matrix multiplications.</p>
+<h3 id="en-if-your-program-already-calls-cuda-directly">If your program already calls .cuda() directly</h3>
+<p>If your model uses supported operations, try adding <code>import iristensor</code> at the top of your program, before the first device selection or <code>.cuda()</code> call. You can save this complete example as <code>my_torch.py</code>.</p>
+<pre class="python"><code>import torch
+import iristensor
+
+layer = torch.nn.Linear(128, 32).cuda()
+x = torch.randn(64, 128).cuda()
+before = iristensor.stats()[&quot;kernels&quot;].get(&quot;mm&quot;, 0)
+loss = layer(x).square().mean()
+loss.backward()
+after = iristensor.stats()[&quot;kernels&quot;].get(&quot;mm&quot;, 0)
+print(iristensor.device_name(), &quot;Vulkan matmuls:&quot;, after - before)</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\my_torch.py</code></pre>
+<p>On a machine without native CUDA where <code>cuda-check</code> passed, the difference should be positive. This example stops after computing gradients. For a full training loop with parameter updates, run <a href="examples/torch_cuda.py">torch_cuda.py</a>.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\examples\torch_cuda.py</code></pre>
+<p>The example uses two fully connected layers to predict whether the top half of each of 512 synthetic grayscale images is brighter than the bottom half. It runs 20 full-batch updates and logs the matrix multiplication count separately for the forward and backward passes. The final number is <strong>training accuracy</strong> on those same images. You need an independent test set to measure performance on unseen images.</p>
+<h3 id="en-if-your-program-chooses-a-device-based-on-cuda-availability">If your program chooses a device based on CUDA availability</h3>
+<p>On a PC without an NVIDIA GPU, <code>torch.cuda.is_available()</code> usually stays <code>False</code>. If that causes your program to choose the CPU, importing IrisTensor alone will leave the <code>.cuda()</code> path unused. Replace your device selection logic with the following snippet, then keep using <code>model.to(device)</code> and <code>x.to(device)</code>.</p>
+<pre class="python"><code>import torch
+import iristensor as iris
+
+status = iris.cuda_compat_status()
+print(status)
+use_gpu = torch.cuda.is_available() or status[&quot;enabled&quot;]
+device = torch.device(&quot;cuda&quot; if use_gpu else &quot;cpu&quot;)</code></pre>
+<p><code>enabled</code> tells you whether the compatibility layer is active in the current process. The <code>reason</code> field explains why. Native CUDA takes precedence when available. If you want the program to stop when the integrated GPU is unavailable, check <code>status</code> and <code>iris.device_info()</code> before continuing. Verify which device ran the computation before reporting any figures as integrated GPU results.</p>
+<h3 id="en-which-operations-can-use-the-integrated-gpu">Which operations can use the integrated GPU?</h3>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>Common usage</th>
+<th>Behavior in 0.5.0</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tensor.cuda()</code>, <code>model.cuda()</code>, <code>.to("cuda")</code></td>
+<td>The compatibility layer handles explicit requests in eager mode and supports a single logical device, <code>cuda:0</code>. Some tensor creation functions also accept <code>device="cuda"</code>.</td>
+</tr>
+<tr class="even">
+<td><code>@</code>, <code>mm</code>, <code>matmul</code>, <code>bmm</code>, <code>addmm</code></td>
+<td>Supported matrix products on tensors routed through the compatibility layer use Vulkan. Inputs must be nonempty, dense FP32 tensors. Products between ordinary CPU tensors stay on the CPU.</td>
+</tr>
+<tr class="odd">
+<td>Standard <code>nn.Linear</code></td>
+<td>Forward and backward matrix multiplications run on Vulkan. Some large, fully connected <code>Sequential</code> models can keep hidden-layer outputs on the device.</td>
+</tr>
+<tr class="even">
+<td>Standard <code>nn.Conv2d</code></td>
+<td>Requires <code>groups=1</code>, zero padding mode and a padding value given as an integer or a pair of integers. Matrix multiplication uses Vulkan. Unfold and fold run on the CPU.</td>
+</tr>
+<tr class="odd">
+<td><code>x.device</code>, <code>x.is_cuda</code></td>
+<td>PyTorch stores the tensors on the CPU, so <code>cpu</code> and <code>False</code> can be expected. Check the selected device name and the change in the matrix multiplication count to verify where the computation ran.</td>
+</tr>
+<tr class="even">
+<td>Other operations</td>
+<td>Many operations still run on the CPU. Some unsupported calls raise errors. The compatibility layer cannot run arbitrary CUDA extensions, CUDA streams, AMP or multi-GPU communication.</td>
+</tr>
+</tbody>
+</table></div>
+<p>In the classification example above, cross-entropy, ReLU and Adam updates run on the CPU. Each layer also incurs transfer and synchronization costs. To keep parameter updates in Vulkan buffers, use the native training API in the next section.</p>
+<h3 id="en-convert-only-selected-layers">Convert only selected layers</h3>
+<p>Automatic compatibility changes some PyTorch methods throughout the current Python process. To limit the changes to a particular model, start a fresh process and convert it explicitly as shown below. <code>convert</code> modifies standard layers in place. You can skip <code>.cuda()</code>.</p>
+<pre class="python"><code>import os
+os.environ[&quot;IRISTENSOR_CUDA_COMPAT&quot;] = &quot;0&quot;
+
+import torch
+import iristensor as iris
+
+model = torch.nn.Sequential(torch.nn.Linear(16, 8), torch.nn.ReLU())
+iris.convert(model)
+print(model(torch.randn(4, 16)).shape)</code></pre>
+<p>The expected shape is <code>torch.Size([4, 8])</code>. Pass <code>conv2d=True</code> to include supported convolutional layers. Call <code>iris.disable_cuda_compat()</code> to restore the original PyTorch entry points after automatic routing. For an explicitly converted model, use <code>from iristensor.torch_bridge import restore</code> and then call <code>restore(model)</code>. In a notebook, the simplest way to switch modes is to restart the kernel and rerun the imports in the new order.</p>
+<p>Keep device requests in the training loop. With a multiprocessing <code>DataLoader</code>, prepare CPU batches in the workers and call <code>.cuda()</code> in the main process after receiving each batch.</p>
+<h2 id="en-5-train-on-vulkan-with-your-own-data">5. Train on Vulkan with your own data</h2>
+<h3 id="en-start-with-a-regression-problem-you-can-solve-by-hand">Start with a regression problem you can solve by hand</h3>
+<p>The <a href="examples/native_regression.py">native regression example</a> fits <code>y = 2x₁ − 3x₂ + 1</code> on 8 rows and checks the result on 4 held-out rows. You can run it without PyTorch. Open PowerShell in the project root and make sure you have permission to write there.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\examples\native_regression.py</code></pre>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>Output</th>
+<th>How to read it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>training MSE before update</code></td>
+<td>Mean squared error on the training set before the current parameter update. The script performs 40 updates.</td>
+</tr>
+<tr class="even">
+<td><code>Validation MSE</code></td>
+<td>Error on the 4 held-out rows after training. Lower is better.</td>
+</tr>
+<tr class="odd">
+<td><code>Weights</code> and <code>Bias</code></td>
+<td>The equation tells us to expect weights near <code>[2, -3]</code> and a bias near <code>1</code>.</td>
+</tr>
+<tr class="even">
+<td><code>Saved</code></td>
+<td>Full path to <code>iris_vk_regression_…\weights.npz</code>. Each run creates a new directory.</td>
+</tr>
+<tr class="odd">
+<td><code>Reloaded model prediction for [3, 1]</code></td>
+<td>Expect a value close to <code>4</code> because <code>2×3 − 3×1 + 1 = 4</code>. The script also checks that reloading the weights preserves the prediction.</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are the expected values from the equation. Floating-point arithmetic can cause small differences. The dataset is deliberately small so you can check the calculations by hand. For throughput measurements, see Section 8.</p>
+<h3 id="en-what-happens-in-one-training-step">What happens in one training step</h3>
+<p>In the regression script, <code>x</code> has shape <code>(samples, 2)</code> and <code>y</code> has shape <code>(samples, 1)</code>. The layer <code>iris.nn.Linear(2, 1)</code> takes the two features in each row and predicts one number.</p>
+<ol type="1">
+<li><code>optimizer.zero_grad()</code> clears old gradients so they do not accumulate across steps.</li>
+<li><code>prediction = model(x)</code> computes predictions using the current parameters.</li>
+<li><code>loss = iris.mse_loss(prediction, y)</code> calculates the average squared prediction error.</li>
+<li><code>loss.backward()</code> computes the gradients of the loss with respect to the weights and bias.</li>
+<li><code>optimizer.step()</code> updates the parameters using those gradients. By default, the backward pass uses the computation graph once. Call the model again at the next step to build a new graph.</li>
+</ol>
+<p>Use <code>with iris.batch():</code> to group Vulkan commands. You can keep predictions in Vulkan buffers between steps. Calling <code>.numpy()</code>, <code>.item()</code> or <code>iris.stats()</code> waits for pending work to finish, so save these calls for logging, validation or saving results.</p>
+<h3 id="en-load-your-own-csv-files">Load your own CSV files</h3>
+<p>Copy <code>examples\native_regression.py</code> to the project root and name the copy <code>my_regression.py</code>. Place <code>train.csv</code> and <code>valid.csv</code> in the same directory. Each file needs a header row followed by two features and one target per row, separated by commas. Try the sample files below first to check the format.</p>
+<p><code>train.csv</code></p>
+<pre class="csv"><code>x1,x2,y
+-1,-1,2
+-1,1,-4
+1,-1,6
+1,1,0
+-1,0,-1
+1,0,3
+0,-1,4
+0,1,-2</code></pre>
+<p><code>valid.csv</code></p>
+<pre class="csv"><code>x1,x2,y
+0,0,1
+2,1,2
+-1,2,-7
+0.5,0.5,0.5</code></pre>
+<p>In <code>main()</code>, replace both <code>x, y = dataset([...])</code> and <code>x_val, y_val = dataset([...])</code>, including the original data, with the following lines. Keep the same indentation as <code>model = ...</code>. The script already imports NumPy.</p>
+<pre class="python"><code>    x, y = dataset(np.loadtxt(&quot;train.csv&quot;, delimiter=&quot;,&quot;, skiprows=1, ndmin=2))
+    x_val, y_val = dataset(np.loadtxt(&quot;valid.csv&quot;, delimiter=&quot;,&quot;, skiprows=1, ndmin=2))</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\my_regression.py</code></pre>
+<p>When you switch to real data, set aside some samples for validation and keep them out of training. Handle missing cells, nonnumeric columns and infinite values first. If features vary widely in scale, standardize each using its training mean and standard deviation. Reuse those values for validation and prediction. Handle columns with zero standard deviation separately. If the loss increases or becomes <code>NaN</code>, check your data and try reducing the learning rate from <code>0.2</code> to <code>0.01</code>.</p>
+<p><strong>For more than two features</strong>, change the two column slices in <code>dataset</code> to <code>table[:, :-1]</code> and <code>table[:, -1:]</code>. Replace <code>iris.nn.Linear(2, 1)</code> with <code>iris.nn.Linear(x.shape[1], 1)</code> when creating both the training model and the model that reloads the weights. Give <code>query</code> one row with the same number of features and update the final print label. If you standardized the features, save the preprocessing parameters for future predictions.</p>
+<h3 id="en-predict-with-saved-weights">Predict with saved weights</h3>
+<p>Save the following program as <code>predict.py</code>. It loads the two-feature model from the example above. For your own model, recreate the exact network architecture you used for training before loading the weights.</p>
+<pre class="python"><code>import sys
+import numpy as np
+import iristensor as iris
+
+model = iris.nn.Linear(2, 1)
+with np.load(sys.argv[1], allow_pickle=False) as state:
+    model.load_state_dict(state)
+with iris.no_grad():
+    print(model(iris.tensor([[3, 1], [0, 0]])).numpy())</code></pre>
+<p>The PowerShell commands below select the latest regression run in the current directory. If you have trained different model architectures, replace the final <code>$weights</code> argument with the path to the correct file in quotes.</p>
+<pre class="powershell"><code>$run = Get-ChildItem -Directory -Filter &#39;iris_vk_regression_*&#39; | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$weights = Join-Path $run.FullName &#39;weights.npz&#39;
+.\.venv\Scripts\python.exe .\predict.py $weights</code></pre>
+<p>For the original example, the predictions should be close to <code>4</code> and <code>1</code>, respectively. <code>state_dict()</code> exports only the model parameters. After reloading, you can make predictions or continue training with a new optimizer. The previous optimizer's momentum and step count are not saved.</p>
+<h3 id="en-train-a-classifier">Train a classifier</h3>
+<p>Suppose each sample has two features and belongs to class <code>0</code>, <code>1</code> or <code>2</code>. The last layer needs three output columns, one per class. Save this complete training loop as <code>classify.py</code>. The six samples illustrate the API and output format.</p>
+<pre class="python"><code>import iristensor as iris
+
+iris.manual_seed(42)
+x = iris.tensor([[-2, 0], [-1, 0], [1, 0], [2, 0], [0, 1], [0, 2]])
+labels = iris.tensor([0, 0, 1, 1, 2, 2])
+model = iris.nn.Sequential(
+    iris.nn.Linear(2, 16), iris.nn.ReLU(), iris.nn.Linear(16, 3)
+)
+opt = iris.optim.Adam(model.parameters(), lr=0.02)
+for step in range(50):
+    opt.zero_grad()
+    loss = iris.cross_entropy(model(x), labels)
+    loss.backward()
+    opt.step()
+
+with iris.no_grad():
+    scores = model(iris.tensor([[-1.5, 0], [1.5, 0], [0, 1.5]]))
+    print(scores.numpy().argmax(axis=1))</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\classify.py</code></pre>
+<p>The three integers are the predicted classes for the three new samples, in order. <code>cross_entropy</code> expects raw scores and one zero-based integer class ID per row. Pass the scores and labels directly, without applying softmax or converting labels to one-hot vectors.</p>
+<h2 id="en-6-numerical-computing-and-iterative-solvers">6. Numerical computing and iterative solvers</h2>
+<h3 id="en-matrices-broadcasting-and-gradients">Matrices, broadcasting and gradients</h3>
+<p>Use <code>*</code> for elementwise multiplication and <code>@</code> for matrix multiplication on two-dimensional inputs. This example subtracts each column's mean, then computes the pairwise dot products of the centered rows. Save it as <code>matrix.py</code>.</p>
+<pre class="python"><code>import iristensor as iris
+
+x = iris.tensor([[1, 2], [3, 4], [5, 6]], requires_grad=True)
+with iris.batch():
+    z = x - x.mean(axis=0)
+    gram = iris.matmul(z, z, trans_b=True)
+    loss = (z ** 2).mean()
+    loss.backward()
+print(gram.numpy())
+print(x.grad.numpy())</code></pre>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\matrix.py</code></pre>
+<p><code>x.mean(axis=0)</code> keeps the shape <code>(1, 2)</code>, so subtraction broadcasts the two means across all three rows. After centering, the first row is <code>[-2, -2]</code> and the last is <code>[2, 2]</code>. The Gram matrix should therefore have <code>8</code> in its upper-left corner and <code>-8</code> in its upper-right corner. The final print statement shows the gradient of the scalar loss with respect to the original input.</p>
+<h3 id="en-jacobi-iteration">Jacobi iteration</h3>
+<p><a href="examples/solve_grid.py">solve_grid.py</a> solves 262,144 simultaneous equations on a 512×512 grid. Each point satisfies <code>5x[i,j] − up − down − left − right = 1</code>, with values outside the grid set to zero. The solver starts from all zeros and performs 64 iterations without constructing a dense coefficient matrix.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\examples\solve_grid.py</code></pre>
+<p><code>Iterations</code> measures the time to submit the Vulkan commands and wait for the iterations to finish. <code>full call</code> also includes input preparation, buffer setup and reading back the result. The example then uses NumPy on the CPU to independently compute the maximum absolute residual and check that it is at most <code>1e-4</code>. Both timings exclude this check.</p>
+<p>Pass a nonempty two-dimensional array as <code>rhs</code> to <code>iris.jacobi2d(rhs, steps=64, diagonal=5.0)</code>. The function returns an FP32 NumPy array of the same shape. With <code>profile=True</code>, it returns <code>(solution, iteration_seconds)</code>. The solver requires <code>steps &gt;= 1</code> and <code>4 &lt; diagonal &lt;= 1e37</code> and supports only the two-dimensional five-point stencil above. Recheck the residual whenever you change the right-hand side, grid or diagonal coefficient. A fixed iteration count does not guarantee the same accuracy for every problem.</p>
+<h2 id="en-7-run-the-transformer-examples">7. Run the Transformer examples</h2>
+<p>Both scripts call the Vulkan trainer for a fixed Transformer architecture and disable the PyTorch compatibility layer in their own process. Start with a short run to check your setup. If you installed only the wheel, download the scripts you need from the <a href="https://github.com/HaydenMing/IrisTensor/releases/tag/v0.5.0">v0.5.0 release page</a> and place them in the current directory.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\train_transformer.py --steps 10 --log-every 2</code></pre>
+<p>Install PyTorch before running the multi-epoch comparison. This command runs two complete epochs on the CPU, then trains on the integrated GPU for two epochs using the same starting weights and data.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe .\train_transformer_epochs.py --compare --epochs 2 --steps-per-epoch 10</code></pre>
+<p>Using <code>--epochs 200 --steps-per-epoch 500</code> performs 100,000 parameter updates per device. Allow enough time and disk space. The scripts train on synthetic repeating sequences, so validation accuracy measures performance on this specific task. See the <a href="https://github.com/HaydenMing/IrisTensor/blob/main/docs/transformer.md">guide to options, output files and timing</a> for details.</p>
+<h2 id="en-8-measure-performance-and-reduce-data-transfers">8. Measure performance and reduce data transfers</h2>
+<h3 id="en-benchmark-matrix-multiplication-first">Benchmark matrix multiplication first</h3>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m iristensor bench --size 1024 --repeats 5</code></pre>
+<p>This command compares the Vulkan result with NumPy, warms up each of the three methods once and reports the median of five timed runs for each. Use <code>--size</code> to set the width of the square matrices (1 to 4096) and <code>--repeats</code> to set the number of timed runs (1 to 100).</p>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>Output</th>
+<th>What the timer includes</th>
+<th>When to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NumPy CPU</code></td>
+<td>NumPy matrix multiplication on the CPU</td>
+<td>Your local CPU baseline. The BLAS library and thread count affect this result.</td>
+</tr>
+<tr class="even">
+<td><code>Vulkan, inputs already on device</code></td>
+<td>Multiplication with inputs in Vulkan buffers and a wait for completion. The result stays on the GPU.</td>
+<td>You reuse inputs and pass the result to another GPU operation.</td>
+</tr>
+<tr class="odd">
+<td><code>Vulkan, with uploads and readback</code></td>
+<td>Uploading NumPy inputs, multiplying, waiting for completion and reading the result back into NumPy</td>
+<td>You want to accelerate one NumPy operation or need the result on the CPU immediately.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Divide the CPU time by the Vulkan time for the same work to get the speedup. For example, suppose the three rows show 12, 4 and 15 milliseconds. You get 3× when the inputs stay on the GPU and 0.8× when you include transfers. If your program needs the result back immediately, use the second figure. These times are hypothetical.</p>
+<h3 id="en-measure-your-own-program">Measure your own program</h3>
+<ul>
+<li>Match input sizes, initial values and precision, then check that the results agree. For training, also compare loss and validation metrics. Warm up each configuration, repeat the measurements and keep the same power mode throughout.</li>
+<li>Upload reusable data once. Keep intermediate results in Vulkan buffers until you need them on the CPU. Limit calls to <code>.numpy()</code>, <code>.item()</code> and <code>stats()</code> inside loops, and avoid printing every step.</li>
+<li>When timing native operations with <code>time.perf_counter()</code>, call <code>iris.synchronize()</code> just before taking each timestamp. To measure the full program, include data preparation and readback. State whether you included the initial kernel selection.</li>
+<li><code>python -m iristensor tune --quick</code> calibrates four small matrix configurations. The full <code>tune</code> command covers more shapes. The training scripts have a separate <code>--tune</code> option for their fixed network.</li>
+</ul>
+<h3 id="en-why-the-integrated-gpu-can-be-slower">Why the integrated GPU can be slower</h3>
+<p>For small matrices, small batches or frequent transfers, submitting commands and waiting for completion can cost more time than parallel execution saves. Even though the integrated GPU and CPU share system memory, both still need buffer management and synchronization. The <code>iris.stats()["uploaded_bytes"]</code> and <code>downloaded_bytes</code> counters cover explicit copies the library tracks in this process. The driver may move additional data internally. To measure one operation, subtract the counts before it from the counts after it.</p>
+<h2 id="en-9-api-quick-reference">9. API quick reference</h2>
+<p>The tables assume <code>import iristensor as iris</code>. Native <code>iris.Tensor</code> and PyTorch <code>torch.Tensor</code> are different types. Use <code>iris.tensor(t.detach().cpu().numpy())</code> to copy from PyTorch into IrisTensor or <code>torch.from_numpy(x.numpy())</code> to copy in the other direction. Both conversions break the gradient chain. To backpropagate through PyTorch, use the compatibility layer in section 4.</p>
+<h3 id="en-tensors-and-models">Tensors and models</h3>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>Call</th>
+<th>Inputs, results and limits</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>iris.tensor(data, requires_grad=False)</code></td>
+<td>Converts a nonempty real scalar, vector or matrix to FP32. A scalar occupies a one-element buffer.</td>
+</tr>
+<tr class="even">
+<td><code>iris.manual_seed(42)</code>, <code>iris.randn(32, 8)</code>, <code>iris.zeros(32, 8)</code>, <code>iris.ones(32, 8)</code></td>
+<td>Seed the native random generator or create tensors. The host prepares the initial data.</td>
+</tr>
+<tr class="odd">
+<td><code>x.shape</code>, <code>x.numel()</code></td>
+<td>Return the shape and element count.</td>
+</tr>
+<tr class="even">
+<td><code>a + b</code>, <code>a - b</code>, <code>a * b</code>, <code>a / b</code>, <code>x ** 2</code></td>
+<td>Elementwise operations with broadcasting for compatible shapes. The only supported power is two.</td>
+</tr>
+<tr class="odd">
+<td><code>a @ b</code>, <code>iris.matmul(a, b, trans_b=True)</code></td>
+<td>The first takes <code>(M,K) @ (K,N)</code>. The second takes <code>(M,K)</code> and <code>(N,K)</code>. Both return <code>(M,N)</code>.</td>
+</tr>
+<tr class="even">
+<td><code>x.sum()</code>, <code>x.mean(axis=1)</code></td>
+<td>Omit the axis to reduce all elements. Reducing a matrix along axis 0 or 1 keeps that dimension with length 1.</td>
+</tr>
+<tr class="odd">
+<td><code>loss.backward()</code>, <code>x.grad</code>, <code>x.zero_grad()</code></td>
+<td>Call backward directly on a scalar loss. For a nonscalar output, pass a gradient of the same shape. Gradients accumulate on leaf tensors until cleared.</td>
+</tr>
+<tr class="even">
+<td><code>iris.no_grad()</code>, <code>x.detach()</code></td>
+<td>The context manager disables gradient recording. Detaching returns a tensor that shares the current buffer without tracking gradients.</td>
+</tr>
+<tr class="odd">
+<td><code>iris.nn.Linear(in_features, out_features)</code></td>
+<td>Takes <code>(N, in_features)</code> and returns <code>(N, out_features)</code>. Includes a bias by default.</td>
+</tr>
+<tr class="even">
+<td><code>iris.nn.Sequential(...)</code></td>
+<td>Chains layers in order. Common activation layers include <code>ReLU()</code>, <code>Tanh()</code> and <code>Sigmoid()</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>iris.mse_loss(pred, target)</code>, <code>iris.cross_entropy(logits, labels)</code></td>
+<td>Regression predictions and targets must have the same shape. Classification takes logits of shape <code>(N,C)</code> and labels of shape <code>(N,)</code> or <code>(N,1)</code> with integer IDs from 0 to C−1.</td>
+</tr>
+<tr class="even">
+<td><code>iris.optim.SGD(params, lr=0.01)</code>, <code>iris.optim.Adam(params, lr=0.001)</code></td>
+<td>Pass <code>model.parameters()</code>. SGD accepts <code>momentum</code>. Both support <code>weight_decay</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>model.state_dict()</code>, <code>model.load_state_dict(state)</code></td>
+<td>Export named NumPy arrays or restore parameters in place. Parameter names and shapes must match.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="en-devices-and-execution">Devices and execution</h3>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>Call</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>iris.list_devices()</code>, <code>iris.is_available()</code></td>
+<td>List devices or check whether the selected Vulkan device can initialize.</td>
+</tr>
+<tr class="even">
+<td><code>iris.device_info()</code>, <code>iris.device_name()</code></td>
+<td>Read the device name or details such as type, vendor ID, driver version and <code>max_buffer_bytes</code>. The single-buffer limit differs from total available memory.</td>
+</tr>
+<tr class="odd">
+<td><code>iris.batch()</code>, <code>iris.synchronize()</code></td>
+<td>Group commands or wait for completion. Leaving the outermost <code>batch</code> waits for completion. Reading data back can trigger an earlier wait.</td>
+</tr>
+<tr class="even">
+<td><code>iris.stats()</code></td>
+<td>Inspect cumulative <code>kernels</code>, <code>dispatches</code>, <code>submits</code> and copy byte counts, plus memory usage such as <code>allocated_bytes</code> and <code>cached_bytes</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>iris.empty_cache()</code></td>
+<td>Release unused cached buffers. Memory held by live tensors stays allocated.</td>
+</tr>
+<tr class="even">
+<td><code>iris.tune(quick=True)</code>, <code>iris.tuning_info()</code></td>
+<td>Calibrate matrix kernels or inspect kernel choices and available timings in the current process.</td>
+</tr>
+<tr class="odd">
+<td><code>iris.cuda_compat_status()</code>, <code>iris.enable_cuda_compat()</code>, <code>iris.disable_cuda_compat()</code></td>
+<td>Check, try to enable or disable PyTorch compatibility. Once enabled, it still needs an explicit device request.</td>
+</tr>
+<tr class="even">
+<td><code>iris.convert(model, conv2d=False)</code></td>
+<td>Convert standard linear layers in place and optionally convert supported convolution layers. Custom computations remain unchanged.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="en-10-troubleshooting">10. Troubleshooting</h2>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>What to try first</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>No module named iristensor</code></td>
+<td>Run <code>-m pip show iristensor</code> with the interpreter that raised the error. Check that your IDE uses the interpreter you installed into. Imports can work in the source directory even when the package is missing elsewhere.</td>
+</tr>
+<tr class="even">
+<td><code>can't open file</code> or missing <code>examples</code></td>
+<td>Run <code>Get-Location</code> and <code>Get-ChildItem -Name</code>. The wheel omits the examples directory, and the release source snapshot predates these examples. Download the main branch ZIP.</td>
+</tr>
+<tr class="odd">
+<td><code>No module named torch</code></td>
+<td>Only section 4 and CPU training comparisons require PyTorch. Install it in the same environment and restart Python.</td>
+</tr>
+<tr class="even">
+<td>Missing Vulkan loader or no integrated GPU found</td>
+<td>Run <code>list</code>. Check that the graphics driver provides Vulkan and the device shows <code>compute=True</code>. Installing the Python bindings alone leaves the graphics driver unchanged.</td>
+</tr>
+<tr class="odd">
+<td><code>Torch not compiled with CUDA enabled</code></td>
+<td>Import IrisTensor before the first <code>.cuda()</code> call and check <code>cuda_compat_status()</code>. The bridge cannot handle native CUDA extensions, streams or other CUDA-specific APIs.</td>
+</tr>
+<tr class="even">
+<td>Zero matrix products</td>
+<td>Run <code>cuda-check</code> first. Check that your device selection, model and inputs reach supported operations. Moving a tensor alone leaves the matrix product count unchanged.</td>
+</tr>
+<tr class="odd">
+<td>Input type or shape error</td>
+<td>Check for FP32 inputs, empty tensors, matching inner matrix dimensions and the correct number of target columns for regression. Keep PyTorch class labels as <code>torch.long</code>. Native tensor inputs can have at most two dimensions.</td>
+</tr>
+<tr class="even">
+<td>Out of memory or single-buffer limit exceeded</td>
+<td>Reduce the batch size, matrix dimensions or sequence length. Avoid retaining computation graphs. Drop unused references before trying <code>iris.empty_cache()</code>.</td>
+</tr>
+<tr class="odd">
+<td>Slow first run</td>
+<td>Device initialization and kernel selection can take time. Start with a small example, then measure startup and steady-state performance separately. For driver issues with the fixed network, try <code>--no-replay --tune off</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="en-select-a-device-or-restore-the-defaults">Select a device or restore the defaults</h3>
+<p>Automatic selection usually works. If you have several GPUs, check the indices in <code>list</code> first. For example, run the following commands in a new PowerShell window only if device 1 is the Intel integrated GPU you want. Vulkan device indices are independent of the bridge's logical device name <code>cuda:0</code>.</p>
+<pre class="powershell"><code>$env:IRISTENSOR_DEVICE = &quot;1&quot;
+.\.venv\Scripts\python.exe -m iristensor check</code></pre>
+<p>These commands clear temporary settings only in the current PowerShell session. Recheck the device and compatibility status in a new Python process.</p>
+<pre class="powershell"><code>Remove-Item Env:IRISTENSOR_DEVICE -ErrorAction SilentlyContinue
+Remove-Item Env:IRISTENSOR_CUDA_COMPAT -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe -m iristensor check --debug</code></pre>
+<h3 id="en-collect-diagnostics-and-uninstall">Collect diagnostics and uninstall</h3>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m iristensor --help
+.\.venv\Scripts\python.exe -m pip show iristensor numpy vulkan
+.\.venv\Scripts\python.exe -m iristensor list
+.\.venv\Scripts\python.exe -m iristensor check --debug</code></pre>
+<p>When reporting a problem, include a minimal code sample that reproduces it, the full command, GPU model and driver version, Python version, actual output and expected output. For PyTorch issues, add the PyTorch version and the output of <code>cuda-check --debug</code>. Remove personal paths and private data before posting logs.</p>
+<p>To stop redirecting PyTorch calls, follow section 4. To remove IrisTensor from the current environment, run the command below. Your saved models and data stay in place. Python may still import the local copy from the source directory, so switch to another directory before checking that the uninstall worked.</p>
+<pre class="powershell"><code>.\.venv\Scripts\python.exe -m pip uninstall iristensor</code></pre>
+</article></section></main>
+<script>
+const compact = matchMedia('(max-width:890px)');
+const pages = document.querySelectorAll('main > section');
+let entries = [];
+function highlight() {
+  const active = entries.filter(([,h]) => h.getBoundingClientRect().top < 130).pop() || entries[0];
+  for (const [a] of entries) {
+    if (a === active[0]) a.setAttribute('aria-current', 'location');
+    else a.removeAttribute('aria-current');
+  }
+}
+function showPage() {
+  let key = location.hash.slice(1);
+  try { key = decodeURIComponent(key); } catch {}
+  const target = document.getElementById(key);
+  const page = target?.closest('section') || document.getElementById(navigator.language.startsWith('zh') ? 'zh' : 'en');
+  for (const item of pages) item.hidden = item !== page;
+  document.documentElement.lang = page.lang;
+  document.title = page.querySelector('h1').textContent;
+  document.querySelector('.brand').href = '#' + page.id;
+  for (const a of document.querySelectorAll('.switch a')) {
+    if (a.hash === '#' + page.id) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  page.querySelector('details').open = !compact.matches;
+  entries = Array.from(page.querySelectorAll('nav a'), a => [a, document.getElementById(decodeURIComponent(a.hash.slice(1)))]);
+  if (target) target.scrollIntoView();
+  highlight();
+}
+async function copyCode(button, code, zh) {
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    button.textContent = zh ? '已复制' : 'Copied';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    button.textContent = zh ? '已选中，请按 Ctrl+C' : 'Selected · press Ctrl+C';
+  }
+  setTimeout(() => button.textContent = zh ? '复制' : 'Copy', 3000);
+}
+for (const code of document.querySelectorAll('pre > code')) {
+  const pre = code.parentElement, zh = pre.closest('section').id === 'zh';
+  const bar = document.createElement('div'), button = document.createElement('button');
+  bar.className = 'tools';
+  bar.textContent = ({powershell:'PowerShell', python:'Python', csv:'CSV', text:zh?'文本':'Text'})[pre.className] || pre.className;
+  button.textContent = zh ? '复制' : 'Copy';
+  button.setAttribute('aria-live','polite');
+  button.onclick = () => copyCode(button, code, zh);
+  bar.append(button);
+  pre.before(bar);
+}
+showPage();
+addEventListener('hashchange', showPage);
+addEventListener('scroll', highlight, {passive:true});
+compact.addEventListener('change', () => {
+  for (const d of document.querySelectorAll('details')) d.open = !compact.matches;
+});
+</script></body></html>

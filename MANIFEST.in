@@ -2,3 +2,6 @@ include README.md README.zh-CN.md RELEASE.md
 include train_transformer.py train_transformer_epochs.py
 include tools/compile_shaders.py tools/check_release.py
 recursive-include iristensor/shaders *.comp *.spv
+include START_HERE.html tools/build_manual.py
+recursive-include docs *.md
+recursive-include examples *.py

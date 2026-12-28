@@ -1,6 +1,10 @@
 # IrisTensor v0.5.0
 
-This release targets FP32 causal Transformer training on Intel Iris Xe integrated graphics through Vulkan Compute.
+IrisTensor brings FP32 computation to Intel integrated graphics through Vulkan. The PyTorch bridge supports selected `.cuda()` calls. The native API supports tensor operations, training and a two-dimensional Jacobi solver.
+
+**[User guide](docs/README.md) · [中文操作手册](docs/README.zh-CN.md) · [Download the source ZIP with examples](https://github.com/HaydenMing/IrisTensor/archive/refs/heads/main.zip)**
+
+The guides and examples were added to `main` after v0.5.0 was tagged. Extract the linked ZIP and open `START_HERE.html` to read the guide offline. To check an installed wheel without downloading scripts, run `python -m iristensor check`, then `python -m iristensor demo`.
 
 ## What's included
 
@@ -9,7 +13,7 @@ This release targets FP32 causal Transformer training on Intel Iris Xe integrate
 - A single-pass training example and a multi-epoch example that reuses a fixed training set and preserves optimizer state across epochs.
 - A serial CPU comparison using matched starting weights and token batches. Use `--classic` to turn off the task-specific relative-position prior and restore the previous initialization.
 
-## Try the release
+## Try the Transformer benchmark
 
 Download the wheel and the desired example into one directory. In PowerShell, use 64-bit Python 3.10 or newer and an Intel graphics driver with Vulkan support.
 

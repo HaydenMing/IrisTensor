@@ -2,7 +2,9 @@
 
 **没有 NVIDIA 显卡，也能用笔记本里的 Intel 核显加速 Python 计算。**
 
-[English](README.md) · [下载 v0.5.0](https://github.com/HaydenMing/IrisTensor/releases/tag/v0.5.0) · [版本说明](RELEASE.md)
+[English](README.md) · **[操作手册](docs/README.zh-CN.md)** · [下载 v0.5.0](https://github.com/HaydenMing/IrisTensor/releases/tag/v0.5.0) · [版本说明](RELEASE.md)
+
+> **第一次使用？** [下载带示例和手册的源码 ZIP](https://github.com/HaydenMing/IrisTensor/archive/refs/heads/main.zip)，全部解压后双击 `START_HERE.html`。也可以在线阅读[中文操作手册](docs/README.zh-CN.md)，从安装、核显自检一直学到用自己的 CSV 训练和加载模型。
 
 许多 PyTorch 示例用一行 `.cuda()` 把计算交给显卡。在只有核显的电脑上，这些程序往往会改走 CPU，或者直接报错。IrisTensor 的目标是让你用熟悉的 Python 写法，把适合并行处理的计算交给核显。
 
@@ -145,6 +147,17 @@ python -m iristensor bench --size 1024 --repeats 5
 一次 Intel Iris Xe 本机测试报告的训练加速比为 **2.915×**，对照为 PyTorch CPU。这次测试使用合成序列数据和专用 Vulkan 训练程序。程序关闭了 `.cuda()` 兼容层，直接在核显上执行前向、反向和 AdamW 更新。原始日志和完整配置未提供，结果尚未独立复现。
 
 [训练指南](docs/transformer.zh-CN.md)介绍了如何先跑完 CPU 再跑核显、设置 200 个 epoch，以及如何解读验证准确率和计时范围。
+
+## 下载后可以直接运行的示例
+
+在解压后的源码根目录安装 IrisTensor 后，用同一 Python 环境运行。只有第三个示例需要 PyTorch。
+
+| 命令 | 可以核对的结果 |
+| --- | --- |
+| [`python examples/first_vulkan.py`](examples/first_vulkan.py) | 检查 Intel 核显、矩阵结果和新增 Vulkan 矩阵乘法次数 |
+| [`python examples/native_regression.py`](examples/native_regression.py) | 训练、验证、保存权重，再加载并检查预测 |
+| [`python examples/torch_cuda.py`](examples/torch_cuda.py) | 训练二分类器，分别观察前向和反向的 Vulkan 计数 |
+| [`python examples/solve_grid.py`](examples/solve_grid.py) | 迭代求解二维网格方程，用 NumPy 检查最大绝对残差 |
 
 ## 源码与开发
 
